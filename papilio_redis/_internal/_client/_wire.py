@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from typing import Generic, Protocol, TypeVar
 
 from redis.asyncio import Redis, RedisCluster
@@ -22,7 +22,7 @@ class Scanner(Protocol[Result]):
         count: int | None,
         *,
         _type: str | None,
-    ) -> AsyncIterator[Result]: ...
+    ) -> AsyncGenerator[Result, None]: ...
 
 
 class Wire(Generic[Value, Native]):

@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, urlsplit
 from redis.asyncio import Redis, RedisCluster
 from redis.commands.redismodules import AsyncRedisModuleCommands
 
+from .._errors._response import receive
 from ._collections import CollectionCommands
 from ._keys import KeyCommands
 from ._script import ScriptCommands
@@ -49,10 +50,10 @@ class ClientBase(
             await self.native.aclose()
 
     async def ping(self) -> bool:
-        return cast(bool, await self._execute("PING"))
+        return cast(bool, await receive(self._execute("PING")))
 
     async def time(self) -> tuple[int, int]:
-        return cast(tuple[int, int], await self._execute("TIME"))
+        return cast(tuple[int, int], await receive(self._execute("TIME")))
 
     @property
     def modules(self) -> AsyncRedisModuleCommands:

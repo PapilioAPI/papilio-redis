@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Awaitable
+from collections.abc import AsyncGenerator, Awaitable
 from typing import Literal, Protocol, Unpack, cast, overload
 
 from redis.asyncio import BlockingConnectionPool, ConnectionPool, Redis, Sentinel
@@ -10,6 +10,7 @@ from redis.asyncio.retry import Retry
 from redis.backoff import NoBackoff
 from redis.typing import EncodableT
 
+from .._errors._response import receive, receive_iter
 from ._base import ClientBase, check_mode, check_url
 from ._options import ClientOptions, SentinelOptions
 from ._wire import Scanner, Value
@@ -217,8 +218,10 @@ class Client(ClientBase[Value, Redis]):
         count: int | None = None,
         kind: str | None = None,
     ) -> tuple[int, list[Value]]:
-        return await cast(_StandaloneCommands[Value], self.native).scan(
-            cursor, match, count, _type=kind
+        return await receive(
+            cast(_StandaloneCommands[Value], self.native).scan(
+                cursor, match, count, _type=kind
+            )
         )
 
     def scan_iter(
@@ -227,8 +230,9 @@ class Client(ClientBase[Value, Redis]):
         match: str | bytes | None = None,
         count: int | None = None,
         kind: str | None = None,
-    ) -> AsyncIterator[Value]:
-        return cast(Scanner[Value], self.native).scan_iter(match, count, _type=kind)
+    ) -> AsyncGenerator[Value, None]:
+        keys = cast(Scanner[Value], self.native).scan_iter(match, count, _type=kind)
+        return receive_iter(keys)
 
     async def execute(self, command: str, /, *args: EncodableT) -> object:
-        return await self._execute(command, *args)
+        return await receive(self._execute(command, *args))

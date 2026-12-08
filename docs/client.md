@@ -80,6 +80,81 @@ value = await read_name(keys=["catalog:name"])
 uses the native read-only command. Pass cluster keys in the same slot
 when an operation accesses several keys.
 
+## Exceptions
+
+Import errors from `papilio_redis.exceptions`. Operations on `Client` and
+`ClusterClient`, including `execute()` and Lua, translate known generic
+server responses after redis-py handles routing, retries, or script cache
+recovery. There is no context manager to enable this behavior.
+
+```python
+from papilio_redis.exceptions import WrongTypeExc
+
+try:
+    name = await db.get("catalog:name")
+except WrongTypeExc as exc:
+    print(exc.status_code, str(exc))
+```
+
+A missing key still returns `None`. The exceptions added by Papilio are:
+
+| Code | Exception | Meaning |
+| --- | --- | --- |
+| `WRONGTYPE` | `WrongTypeExc` | The key holds an incompatible data type. |
+| `NOGROUP` | `NoGroupExc` | The stream or its consumer group is missing. |
+| `BUSYGROUP` | `BusyGroupExc` | The stream already has a group with that name. |
+| `BUSY` | `BusyExc` | The server rejected the command while busy. |
+
+Each is a `ResponseError` with the original `status_code`, message, and
+exception cause. Native exceptions and unrecognized replies, such as a
+module-specific response or a generic `ERR`, pass through unchanged.
+
+### Streams
+
+If setup runs more than once, catch only the duplicate-group error.
+Authentication failures and other errors still propagate.
+
+```python
+from papilio_redis.exceptions import BusyGroupExc
+
+try:
+    await db.xgroup_create("orders", "workers", mkstream=True)
+except BusyGroupExc:
+    pass
+```
+
+### Native errors
+
+Catch errors such as `AuthenticationError`, `ConnectionError`, `TimeoutError`,
+`WatchError`, and `NoScriptError` from the same public import path. They are
+still the redis-py classes. `evalsha()` can raise `NoScriptError`, while a
+registered `db.script(source)` handles that cache miss through the driver.
+
+### Pipelines and native operations
+
+`db.native`, `db.modules`, `db.pipeline()` and `db.pubsub()` retain the
+driver's behavior. For a pipeline with `raise_on_error=False`, each failed
+entry stays a native exception. Use `translate()` only if you want to classify
+one of those entries yourself:
+
+```python
+from papilio_redis.exceptions import ResponseError, WrongTypeExc, translate
+
+async with db.pipeline() as pipe:
+    pipe.get("catalog:name")
+    pipe.type("catalog:name")
+    name, kind = await pipe.execute(raise_on_error=False)
+
+if isinstance(name, ResponseError):
+    error = translate(name)
+    if not isinstance(error, WrongTypeExc):
+        raise error
+    print(f"Expected a string, found {kind!r}")
+```
+
+`translate()` returns unrecognized exceptions unchanged. It does not
+alter the pipeline result list or the other entries.
+
 ## Dishka
 
 Install the optional extra with `python -m pip install '.[dishka]'`.

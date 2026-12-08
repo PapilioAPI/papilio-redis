@@ -4,6 +4,7 @@ from typing import Literal, TypedDict, TypeVar, Unpack, cast, overload
 
 from redis.typing import EncodableT, KeyT
 
+from .._errors._response import receive
 from ._wire import Native, Value, Wire
 
 Key = TypeVar("Key", str, bytes, memoryview)
@@ -32,54 +33,54 @@ class _GetExpiryOptions(_ExpiryOptions, total=False):
 
 class KeyCommands(Wire[Value, Native]):
     async def exists(self, *keys: KeyT) -> int:
-        return await self.native.exists(*keys)
+        return await receive(self.native.exists(*keys))
 
     async def delete(self, *keys: KeyT) -> int:
-        return await self.native.delete(*keys)
+        return await receive(self.native.delete(*keys))
 
     async def unlink(self, *keys: KeyT) -> int:
-        return await self.native.unlink(*keys)
+        return await receive(self.native.unlink(*keys))
 
     async def type(self, key: KeyT, /) -> Value:
-        return cast(Value, await self.native.type(key))
+        return cast(Value, await receive(self.native.type(key)))
 
     async def pttl(self, key: KeyT, /) -> int:
-        return await self.native.pttl(key)
+        return await receive(self.native.pttl(key))
 
     async def ttl(self, key: KeyT, /) -> int:
-        return await self.native.ttl(key)
+        return await receive(self.native.ttl(key))
 
     async def pexpire(self, key: KeyT, milliseconds: int | timedelta, /) -> bool:
-        return await self.native.pexpire(key, milliseconds)
+        return await receive(self.native.pexpire(key, milliseconds))
 
     async def persist(self, key: KeyT, /) -> bool:
-        return await self.native.persist(key)
+        return await receive(self.native.persist(key))
 
     async def get(self, key: KeyT, /) -> Value | None:
-        return cast(Value | None, await self.native.get(key))
+        return cast(Value | None, await receive(self.native.get(key)))
 
     async def mget(self, keys: Sequence[KeyT], /) -> list[Value | None]:
-        return cast(list[Value | None], await self.native.mget(keys))
+        return cast(list[Value | None], await receive(self.native.mget(keys)))
 
     async def mset(self, values: Mapping[Key, EncodableT], /) -> bool:
-        return await self.native.mset(values)
+        return await receive(self.native.mset(values))
 
     async def getdel(self, key: KeyT, /) -> Value | None:
-        return cast(Value | None, await self.native.getdel(key))
+        return cast(Value | None, await receive(self.native.getdel(key)))
 
     async def getex(
         self, key: KeyT, /, **options: Unpack[_GetExpiryOptions]
     ) -> Value | None:
-        return cast(Value | None, await self.native.getex(key, **options))
+        return cast(Value | None, await receive(self.native.getex(key, **options)))
 
     async def incrby(self, key: KeyT, amount: int = 1, /) -> int:
-        return await self.native.incrby(key, amount)
+        return await receive(self.native.incrby(key, amount))
 
     async def incrbyfloat(self, key: KeyT, amount: float = 1, /) -> float:
-        return await self.native.incrbyfloat(key, amount)
+        return await receive(self.native.incrbyfloat(key, amount))
 
     async def getrange(self, key: KeyT, start: int, end: int, /) -> Value:
-        return cast(Value, await self.native.getrange(key, start, end))
+        return cast(Value, await receive(self.native.getrange(key, start, end)))
 
     @overload
     async def set(
@@ -125,5 +126,5 @@ class KeyCommands(Wire[Value, Native]):
     ) -> Value | Literal[True] | None:
         return cast(
             Value | Literal[True] | None,
-            await self.native.set(key, value, get=get, **options),
+            await receive(self.native.set(key, value, get=get, **options)),
         )

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncGenerator, Mapping, Sequence
 from typing import Literal, Unpack, cast, overload
 
 from redis.asyncio import RedisCluster
@@ -9,6 +9,7 @@ from redis.asyncio.retry import Retry
 from redis.backoff import NoBackoff
 from redis.typing import AnyKeyT, EncodableT, KeyT
 
+from .._errors._response import receive, receive_iter
 from ._base import ClientBase, check_mode, check_url
 from ._options import ClusterOptions
 from ._wire import Scanner, Value
@@ -94,7 +95,7 @@ class ClusterClient(ClientBase[Value, RedisCluster]):
         *args: EncodableT,
         target_nodes: str | ClusterNode | list[ClusterNode] | None = None,
     ) -> object:
-        return await self._execute(command, *args, target_nodes=target_nodes)
+        return await receive(self._execute(command, *args, target_nodes=target_nodes))
 
     def pipeline(self, *, transaction: bool = False) -> ClusterPipeline:
         return self.native.pipeline(transaction=transaction)
@@ -108,13 +109,14 @@ class ClusterClient(ClientBase[Value, RedisCluster]):
         match: str | bytes | None = None,
         count: int | None = None,
         kind: str | None = None,
-    ) -> AsyncIterator[Value]:
-        return cast(Scanner[Value], self.native).scan_iter(match, count, _type=kind)
+    ) -> AsyncGenerator[Value, None]:
+        keys = cast(Scanner[Value], self.native).scan_iter(match, count, _type=kind)
+        return receive_iter(keys)
 
     async def mget_nonatomic(self, keys: Sequence[KeyT], /) -> list[Value | None]:
-        return cast(list[Value | None], await self.native.mget_nonatomic(keys))
+        return cast(list[Value | None], await receive(self.native.mget_nonatomic(keys)))
 
     async def mset_nonatomic(
         self, values: Mapping[AnyKeyT, EncodableT], /
     ) -> list[bool]:
-        return await self.native.mset_nonatomic(values)
+        return await receive(self.native.mset_nonatomic(values))

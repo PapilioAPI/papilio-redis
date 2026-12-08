@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from redis.asyncio import Redis, RedisCluster
 from redis.typing import EncodableT, KeyT
 
+from .._errors._response import receive
 from ._wire import Native, Value, Wire
 
 
@@ -18,8 +19,10 @@ class ScriptCommands(Wire[Value, Native]):
         args: Sequence[EncodableT] = (),
         read_only: bool = False,
     ) -> object:
-        return await self._execute(
-            "EVAL_RO" if read_only else "EVAL", source, len(keys), *keys, *args
+        return await receive(
+            self._execute(
+                "EVAL_RO" if read_only else "EVAL", source, len(keys), *keys, *args
+            )
         )
 
     async def evalsha(
@@ -31,8 +34,10 @@ class ScriptCommands(Wire[Value, Native]):
         args: Sequence[EncodableT] = (),
         read_only: bool = False,
     ) -> object:
-        return await self._execute(
-            "EVALSHA_RO" if read_only else "EVALSHA", sha, len(keys), *keys, *args
+        return await receive(
+            self._execute(
+                "EVALSHA_RO" if read_only else "EVALSHA", sha, len(keys), *keys, *args
+            )
         )
 
     async def fcall(
@@ -44,8 +49,10 @@ class ScriptCommands(Wire[Value, Native]):
         args: Sequence[EncodableT] = (),
         read_only: bool = False,
     ) -> object:
-        return await self._execute(
-            "FCALL_RO" if read_only else "FCALL", name, len(keys), *keys, *args
+        return await receive(
+            self._execute(
+                "FCALL_RO" if read_only else "FCALL", name, len(keys), *keys, *args
+            )
         )
 
     def script(self, source: str | bytes, /) -> Script:
@@ -59,4 +66,4 @@ class Script:
     async def __call__(
         self, *, keys: Sequence[KeyT] = (), args: Sequence[EncodableT] = ()
     ) -> object:
-        return await self._native(keys=keys, args=args)
+        return await receive(self._native(keys=keys, args=args))

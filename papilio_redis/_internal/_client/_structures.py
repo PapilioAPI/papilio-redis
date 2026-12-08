@@ -2,6 +2,7 @@ from typing import TypeAlias, TypeVar, cast
 
 from redis.typing import EncodableT, FieldT, KeyT, StreamIdT
 
+from .._errors._response import receive
 from ._wire import Native, Value, Wire
 
 V = TypeVar("V", bound=bytes | str)
@@ -25,14 +26,16 @@ class StructureCommands(Wire[Value, Native]):
     ) -> Value | None:
         return cast(
             Value | None,
-            await self.native.xadd(
-                key,
-                cast(dict[FieldT, EncodableT], fields),
-                id=id,
-                maxlen=maxlen,
-                approximate=approximate,
-                minid=minid,
-                nomkstream=nomkstream,
+            await receive(
+                self.native.xadd(
+                    key,
+                    cast(dict[FieldT, EncodableT], fields),
+                    id=id,
+                    maxlen=maxlen,
+                    approximate=approximate,
+                    minid=minid,
+                    nomkstream=nomkstream,
+                )
             ),
         )
 
@@ -45,7 +48,7 @@ class StructureCommands(Wire[Value, Native]):
         *,
         count: int | None = None,
     ) -> list[StreamEntry[Value]]:
-        result = await self.native.xrange(key, start, end, count)
+        result = await receive(self.native.xrange(key, start, end, count))
         return cast(list[StreamEntry[Value]], result) if result is not None else []
 
     async def xread(
@@ -56,11 +59,11 @@ class StructureCommands(Wire[Value, Native]):
         count: int | None = None,
         block: int | None = None,
     ) -> dict[Value, list[StreamEntry[Value]]]:
-        result = await self.native.xread(streams, count=count, block=block)
+        result = await receive(self.native.xread(streams, count=count, block=block))
         return cast(dict[Value, list[StreamEntry[Value]]], result) if result else {}
 
     async def xack(self, key: KeyT, group: str | bytes, /, *ids: StreamIdT) -> int:
-        return await self.native.xack(key, group, *ids)
+        return await receive(self.native.xack(key, group, *ids))
 
     async def xreadgroup(
         self,
@@ -73,8 +76,10 @@ class StructureCommands(Wire[Value, Native]):
         block: int | None = None,
         noack: bool = False,
     ) -> dict[Value, list[StreamEntry[Value]]]:
-        result = await self.native.xreadgroup(
-            group, consumer, streams, count=count, block=block, noack=noack
+        result = await receive(
+            self.native.xreadgroup(
+                group, consumer, streams, count=count, block=block, noack=noack
+            )
         )
         return cast(dict[Value, list[StreamEntry[Value]]], result) if result else {}
 
@@ -87,10 +92,12 @@ class StructureCommands(Wire[Value, Native]):
         id: StreamIdT = "$",
         mkstream: bool = False,
     ) -> bool:
-        return await self.native.xgroup_create(key, group, id=id, mkstream=mkstream)
+        return await receive(
+            self.native.xgroup_create(key, group, id=id, mkstream=mkstream)
+        )
 
     async def xlen(self, key: KeyT, /) -> int:
-        return await self.native.xlen(key)
+        return await receive(self.native.xlen(key))
 
     async def geoadd(
         self,
@@ -104,15 +111,15 @@ class StructureCommands(Wire[Value, Native]):
         xx: bool = False,
         ch: bool = False,
     ) -> int:
-        return await self.native.geoadd(
-            key, (longitude, latitude, member), nx=nx, xx=xx, ch=ch
+        return await receive(
+            self.native.geoadd(key, (longitude, latitude, member), nx=nx, xx=xx, ch=ch)
         )
 
     async def getbit(self, key: KeyT, offset: int, /) -> int:
-        return await self.native.getbit(key, offset)
+        return await receive(self.native.getbit(key, offset))
 
     async def setbit(self, key: KeyT, offset: int, value: int, /) -> int:
-        return await self.native.setbit(key, offset, value)
+        return await receive(self.native.setbit(key, offset, value))
 
     async def bitcount(
         self,
@@ -123,7 +130,7 @@ class StructureCommands(Wire[Value, Native]):
         *,
         mode: str | None = None,
     ) -> int:
-        return await self.native.bitcount(key, start, end, mode)
+        return await receive(self.native.bitcount(key, start, end, mode))
 
     async def bitfield_get(
         self,
@@ -134,15 +141,15 @@ class StructureCommands(Wire[Value, Native]):
     ) -> int:
         (value,) = cast(
             list[int],
-            await self._execute("BITFIELD_RO", key, "GET", encoding, offset),
+            await receive(self._execute("BITFIELD_RO", key, "GET", encoding, offset)),
         )
         return value
 
     async def pfadd(self, key: KeyT, /, *values: str | bytes) -> int:
-        return await self.native.pfadd(key, *values)
+        return await receive(self.native.pfadd(key, *values))
 
     async def pfcount(self, *keys: KeyT) -> int:
-        return await self.native.pfcount(*keys)
+        return await receive(self.native.pfcount(*keys))
 
     async def pfmerge(self, destination: KeyT, /, *sources: KeyT) -> bool:
-        return await self.native.pfmerge(destination, *sources)
+        return await receive(self.native.pfmerge(destination, *sources))
