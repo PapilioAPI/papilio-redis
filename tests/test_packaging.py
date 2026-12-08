@@ -1,3 +1,4 @@
+from dataclasses import is_dataclass
 from importlib.metadata import distribution
 from importlib.resources import files
 
@@ -27,3 +28,37 @@ def test_installed_package_includes_algorithm_scripts() -> None:
             "pacer.lua",
         )
     )
+
+
+def test_installed_store_imports_without_models_extra() -> None:
+    from papilio_redis import store
+
+    @store.model
+    class Profile(store.Model):
+        value: str
+
+    value = Profile("Sara")
+    assert is_dataclass(value)
+    assert not hasattr(value, "__dict__")
+    assert value.value == "Sara"
+    requires = distribution("papilio-redis").requires or []
+    assert any(
+        "pydantic" in requirement and "models" in requirement
+        for requirement in requires
+    )
+
+
+def test_installed_models_extra_round_trips() -> None:
+    import pytest
+
+    pytest.importorskip("pydantic")
+    from papilio_redis import store
+
+    @store.model
+    class Profile(store.Model):
+        name: str
+        active: bool
+
+    profile = Profile("سارا", False)
+    codec = store.JsonCodec(Profile)
+    assert codec.decode(codec.encode(profile)) == profile
