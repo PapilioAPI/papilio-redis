@@ -1,0 +1,68 @@
+[build-system]
+requires = ["hatchling>=1.32,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "papilio-redis"
+version = "0.1.0.dev0"
+description = "Typed async building blocks for Redis and Valkey"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = ["redis>=8.2,<9"]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Typing :: Typed",
+]
+
+[project.optional-dependencies]
+dishka = ["dishka>=1.10,<2"]
+
+[dependency-groups]
+build = ["build>=1.2,<2", "twine>=6,<8"]
+test = ["pytest>=9,<10"]
+live = [{ include-group = "test" }]
+dev = [
+    { include-group = "build" },
+    { include-group = "live" },
+    "dishka>=1.10,<2",
+    "pyright>=1.1.390,<2",
+    "ruff>=0.15,<1",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["papilio_redis"]
+
+[tool.hatch.build.targets.sdist]
+only-include = [
+    ".github/workflows/ci.yml",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "LICENSE",
+    "README.fa.md",
+    "README.md",
+    "assets",
+    "docs",
+    "papilio_redis",
+    "pyproject.toml",
+    "tests",
+]
+
+[tool.pyright]
+include = ["papilio_redis", "tests"]
+pythonVersion = "3.11"
+typeCheckingMode = "strict"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
