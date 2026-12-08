@@ -10,9 +10,16 @@ from papilio_redis import Client
 from papilio_redis.algo import (
     Decision,
     FixedQuota,
+    Idempotency,
+    IdempotencyConflict,
+    IdempotencyLease,
     MultiDecision,
     MultiLimit,
+    Pacer,
+    Pending,
     Permit,
+    Replay,
+    Reservation,
     Semaphore,
     SlidingLog,
     claim,
@@ -274,6 +281,123 @@ def test_weighted_log_wraps_cumulative_counter_without_losing_quota(
                 assert await db.zcard(key) == 2
             finally:
                 await db.delete(key)
+
+    run(exercise())
+
+
+def test_idempotency_reports_owner_conflict_and_replays_binary_results(
+    live_url: str,
+) -> None:
+    async def exercise() -> None:
+        prefix = f"papilio-test:{uuid4().hex}"
+        key = f"{prefix}:idem:job"
+        async with Client.from_url(live_url, protocol=3) as db:
+            policy = Idempotency(
+                db,
+                prefix=prefix,
+                lease_ttl=_MINUTE,
+                result_ttl=_MINUTE * 2,
+                max_result_bytes=16,
+            )
+            try:
+                outcomes = await gather(
+                    *(policy.begin("job", fingerprint="request-1") for _ in range(24))
+                )
+                leases = [
+                    item for item in outcomes if isinstance(item, IdempotencyLease)
+                ]
+                assert len(leases) == 1
+                assert sum(isinstance(item, Pending) for item in outcomes) == 23
+                lease = leases[0]
+                pending = await policy.begin("job", fingerprint="request-1")
+                assert isinstance(pending, Pending)
+                assert 0 < pending.retry_after_ms <= 60_000
+                with pytest.raises(IdempotencyConflict):
+                    await policy.begin("job", fingerprint="different")
+                assert not await policy.complete(
+                    IdempotencyLease("job", "wrong-token"), b"wrong"
+                )
+                with pytest.raises(ValueError, match="configured size"):
+                    await policy.complete(lease, b"x" * 17)
+                value = b"\x00\xffresult"
+                assert await policy.complete(lease, value)
+                assert not await policy.complete(lease, b"overwrite")
+                assert not await policy.abandon(lease)
+                assert await policy.begin("job", fingerprint="request-1") == Replay(
+                    value
+                )
+                with pytest.raises(IdempotencyConflict):
+                    await policy.begin("job", fingerprint="different")
+                assert 60_000 < await db.pttl(key) <= 120_000
+            finally:
+                await db.delete(key)
+
+    run(exercise())
+
+
+def test_idempotency_expiry_reclaim_and_owner_only_abandon(live_url: str) -> None:
+    async def exercise() -> None:
+        prefix = f"papilio-test:{uuid4().hex}"
+        key = f"{prefix}:idem:job"
+        short = timedelta(milliseconds=60)
+        async with Client.from_url(live_url) as db:
+            expires = Idempotency(db, prefix=prefix, lease_ttl=short, result_ttl=short)
+            longer = Idempotency(db, prefix=prefix, lease_ttl=_MINUTE, result_ttl=short)
+            try:
+                expired = await expires.begin("job", fingerprint="first")
+                assert isinstance(expired, IdempotencyLease)
+                await _wait_for_expiry(db, key)
+                owner = await longer.begin("job", fingerprint="second")
+                assert isinstance(owner, IdempotencyLease)
+                assert not await longer.complete(expired, b"stale")
+                assert not await longer.abandon(expired)
+                assert await longer.abandon(owner)
+                assert not await longer.abandon(owner)
+                owner = await longer.begin("job", fingerprint="third")
+                assert isinstance(owner, IdempotencyLease)
+                assert await longer.complete(owner, b"")
+                # An empty payload is a completed result, not a pending lease.
+                assert await longer.begin("job", fingerprint="third") == Replay(b"")
+                await _wait_for_expiry(db, key)
+                assert isinstance(
+                    await longer.begin("job", fingerprint="third"), IdempotencyLease
+                )
+            finally:
+                await db.delete(key)
+
+    run(exercise())
+
+
+def test_pacer_bounds_reservations_without_waiting_or_charging_denials(
+    live_url: str,
+) -> None:
+    async def exercise() -> None:
+        prefix = f"papilio-test:{uuid4().hex}"
+        key = f"{prefix}:pace:job"
+        async with Client.from_url(live_url) as db:
+            pacer = Pacer(
+                db,
+                prefix=prefix,
+                interval=timedelta(seconds=5),
+                max_delay=timedelta(seconds=10),
+            )
+            try:
+                results = await gather(*(pacer.reserve("job") for _ in range(16)))
+                accepted = sorted(
+                    result.delay_ms for result in results if result.allowed
+                )
+                assert len(accepted) == 3
+                assert accepted[0] == 0
+                assert 4_000 <= accepted[1] <= 5_000
+                assert 9_000 <= accepted[2] <= 10_000
+                before = await db.get(key)
+                denied = await pacer.reserve("job")
+                assert denied == Reservation(False, 0, denied.retry_after_ms)
+                assert 0 < denied.retry_after_ms <= 5_000
+                assert await db.get(key) == before
+                assert await pacer.reserve("other") == Reservation(True, 0, 0)
+            finally:
+                await db.delete(key, f"{prefix}:pace:other")
 
     run(exercise())
 
