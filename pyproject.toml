@@ -52,6 +52,7 @@ only-include = [
     "docs",
     "papilio_redis",
     "pyproject.toml",
+    "scripts",
     "tests",
 ]
 

@@ -4,13 +4,18 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the verified tag to PyPI and GitHub Releases
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.publish && 'publish' || 'verify' }}
+  cancel-in-progress: ${{ !inputs.publish }}
 
 jobs:
   package:
@@ -18,6 +23,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - name: Require a tag when publishing
+        if: inputs.publish && github.ref_type != 'tag'
+        run: |
+          echo '::error::Select a version tag to publish.'
+          exit 1
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
@@ -37,6 +47,15 @@ jobs:
         run: |
           python -m build
           python -m twine check --strict dist/*
+      - name: Verify the tag and release notes from the source distribution
+        if: github.ref_type == 'tag'
+        run: bash scripts/release-notes.sh "$GITHUB_REF_NAME" > release-notes.md
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: github.ref_type == 'tag'
+        with:
+          name: release-notes
+          path: release-notes.md
+          if-no-files-found: error
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: distributions
@@ -63,13 +82,29 @@ jobs:
         with:
           name: distributions
           path: ${{ runner.temp }}/dist
-      - name: Verify the installed wheel outside the checkout
+      - name: Verify base package and independent extras outside the checkout
         working-directory: ${{ runner.temp }}
         run: |
           python -m pip install --upgrade 'pip>=25.1'
-          python -m pip install dist/*.whl --group "$GITHUB_WORKSPACE/pyproject.toml:test"
+          test_group="$GITHUB_WORKSPACE/pyproject.toml:test"
+          tests="$GITHUB_WORKSPACE/tests"
+          wheels=(dist/*.whl)
+          test "${#wheels[@]}" -eq 1
+          wheel=${wheels[0]}
+
+          python -m pip install "$wheel" --group "$test_group"
           python -m pip check
-          python -I -m pytest --import-mode=importlib "$GITHUB_WORKSPACE/tests/test_packaging.py"
+          python -I -m pytest --import-mode=importlib "$tests/test_packaging.py" -k 'not models_extra_round_trips'
+
+          python -m venv --without-pip models
+          python -m pip --python models/bin/python install "$wheel[models]" --group "$test_group"
+          models/bin/python -I -c 'import pydantic'
+          models/bin/python -I -m pytest --import-mode=importlib "$tests/test_packaging.py" -k models_extra_round_trips
+
+          python -m venv --without-pip dishka
+          python -m pip --python dishka/bin/python install "$wheel[dishka]" --group "$test_group"
+          dishka/bin/python -I -c 'import dishka'
+          dishka/bin/python -I -m pytest --import-mode=importlib "$tests/test_dishka.py"
 
   live:
     name: Live ${{ matrix.server }}
@@ -82,9 +117,18 @@ jobs:
           - server: Redis
             image: redis:8.0
             cli: redis-cli
+            capabilities: hash_ttl
           - server: Valkey
             image: valkey/valkey:8.1
             cli: valkey-cli
+          - server: Redis native extensions
+            image: redis:8.10.3-trixie
+            cli: redis-cli
+            capabilities: hash_ttl,json,json_mset,bloom,redis_sketches,vector,array,timeseries,conditional
+          - server: Valkey Bundle
+            image: valkey/valkey-bundle:9.2.0
+            cli: valkey-cli
+            capabilities: hash_ttl,json,json_mset,bloom,path_hashes,conditional
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -96,9 +140,10 @@ jobs:
         env:
           SERVER_IMAGE: ${{ matrix.image }}
           SERVER_CLI: ${{ matrix.cli }}
+          PAPILIO_TEST_STORE_CAPABILITIES: ${{ matrix.capabilities }}
         run: |
           python -m pip install --upgrade 'pip>=25.1'
-          python -m pip install --group live '.[dishka]'
+          python -m pip install --group live '.[dishka,models]'
           container=$(docker run --detach --rm --publish 127.0.0.1::6379 "$SERVER_IMAGE")
           trap 'docker stop "$container" >/dev/null' EXIT
           address=$(docker port "$container" 6379/tcp)
@@ -108,3 +153,116 @@ jobs:
             exit 1
           fi
           python -m pytest
+
+  cluster:
+    name: Cluster ${{ matrix.server }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - server: Redis
+            image: redis:8.10.3-trixie
+            cli: redis-cli
+          - server: Valkey
+            image: valkey/valkey-bundle:9.2.0
+            cli: valkey-cli
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - name: Verify same-slot and explicit cross-slot operations
+        env:
+          SERVER_IMAGE: ${{ matrix.image }}
+          SERVER_CLI: ${{ matrix.cli }}
+        run: |
+          python -m pip install --upgrade 'pip>=25.1'
+          python -m pip install --group test .
+          bash scripts/ci-cluster.sh "$SERVER_IMAGE" "$SERVER_CLI"
+
+  publish-package:
+    name: Publish to PyPI
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'tag' && inputs.publish
+    needs: [package, installed-package, live, cluster]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/project/papilio-redis/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: distributions
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+
+  published-package:
+    name: Test installation from PyPI
+    needs: publish-package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      redis:
+        image: redis:8.0
+        ports:
+          - 6379/tcp
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - name: Install public wheel and test a store and Lua algorithm
+        working-directory: ${{ runner.temp }}
+        env:
+          PAPILIO_TEST_REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}/0
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          for attempt in 1 2 3 4 5; do
+            if python -m pip install --no-cache-dir --index-url https://pypi.org/simple "papilio-redis==$version" 'pytest>=9,<10'; then
+              break
+            fi
+            test "$attempt" -lt 5 || exit 1
+            sleep 5
+          done
+          python -m pip check
+          python -I -m pytest --import-mode=importlib "$GITHUB_WORKSPACE/tests/test_installed_live.py"
+
+  github-release:
+    name: Create GitHub release
+    needs: published-package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: distributions
+          path: dist/
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: release-notes
+      - name: Publish release notes and distributions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=${GITHUB_REF_NAME#v}
+          flags=()
+          if [[ "$version" =~ (a|b|rc|\.dev)[0-9]+ ]]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "$GITHUB_REF_NAME" --notes-file release-notes.md "${flags[@]}"
