@@ -23,6 +23,9 @@ Papilio Redis provides a typed async client for Redis and Valkey. Use
 native pools and cluster routing, raw commands, Lua scripts, and optional
 Dishka integration. [Client guide](docs/client.md)
 
+Use [typed stores](docs/store.md) for native data structures, with slotted
+models for flat records, stream payloads, and JSON documents.
+
 ```python
 from papilio_redis import Client
 
@@ -39,7 +42,7 @@ Install the contributor test dependencies, then run the test against a
 disposable Redis or Valkey instance.
 
 ```bash
-python -m pip install --group live '.[dishka]'
+python -m pip install --group live '.[dishka,models]'
 PAPILIO_TEST_REDIS_URL=redis://127.0.0.1:6379/0 python -m pytest
 ```
 

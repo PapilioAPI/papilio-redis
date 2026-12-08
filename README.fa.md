@@ -21,6 +21,8 @@
 
 Papilio Redis یک کلاینت async تایپ‌دار برای Redis و Valkey ارائه می‌دهد. مدیریت pool، فرمان خام، اسکریپت Lua و تزریق اختیاری Dishka از همین کلاینت در دسترس‌اند. [راهنمای کلاینت](docs/client.md)
 
+[راهنمای Storeهای تایپ‌دار](docs/store.md) مدل‌های `slots` و کار با ساختارهای بومی Redis و Valkey را نشان می‌دهد.
+
 ```python
 from papilio_redis import Client
 
@@ -36,7 +38,7 @@ async def read_name(url: str) -> str | None:
 وابستگی‌های تست را نصب کنید و تست را روی یک نمونهٔ موقت Redis یا Valkey اجرا کنید.
 
 ```bash
-python -m pip install --group live '.[dishka]'
+python -m pip install --group live '.[dishka,models]'
 PAPILIO_TEST_REDIS_URL=redis://127.0.0.1:6379/0 python -m pytest
 ```
 

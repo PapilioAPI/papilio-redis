@@ -16,3 +16,5 @@
 - Set up the typed package, bilingual README, and contributor checks.
 - Add independent live checks for the shared Redis and Valkey command and
   scripting contracts.
+- Add typed native stores with slotted dataclass models, optional JSON
+  codecs, consumer group operations, and independent module checks.

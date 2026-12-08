@@ -17,7 +17,7 @@ class _ExpiryOptions(TypedDict, total=False):
     pxat: int | datetime
 
 
-class _SetOptions(_ExpiryOptions, total=False):
+class SetOptions(_ExpiryOptions, total=False):
     nx: bool
     xx: bool
     keepttl: bool
@@ -27,7 +27,7 @@ class _SetOptions(_ExpiryOptions, total=False):
     ifdne: str
 
 
-class _GetExpiryOptions(_ExpiryOptions, total=False):
+class GetExpiryOptions(_ExpiryOptions, total=False):
     persist: bool
 
 
@@ -69,7 +69,7 @@ class KeyCommands(Wire[Value, Native]):
         return cast(Value | None, await receive(self.native.getdel(key)))
 
     async def getex(
-        self, key: KeyT, /, **options: Unpack[_GetExpiryOptions]
+        self, key: KeyT, /, **options: Unpack[GetExpiryOptions]
     ) -> Value | None:
         return cast(Value | None, await receive(self.native.getex(key, **options)))
 
@@ -90,7 +90,7 @@ class KeyCommands(Wire[Value, Native]):
         /,
         *,
         get: Literal[True],
-        **options: Unpack[_SetOptions],
+        **options: Unpack[SetOptions],
     ) -> Value | None: ...
 
     @overload
@@ -101,7 +101,7 @@ class KeyCommands(Wire[Value, Native]):
         /,
         *,
         get: Literal[False] = False,
-        **options: Unpack[_SetOptions],
+        **options: Unpack[SetOptions],
     ) -> Literal[True] | None: ...
 
     @overload
@@ -112,7 +112,7 @@ class KeyCommands(Wire[Value, Native]):
         /,
         *,
         get: bool,
-        **options: Unpack[_SetOptions],
+        **options: Unpack[SetOptions],
     ) -> Value | Literal[True] | None: ...
 
     async def set(
@@ -122,7 +122,7 @@ class KeyCommands(Wire[Value, Native]):
         /,
         *,
         get: bool = False,
-        **options: Unpack[_SetOptions],
+        **options: Unpack[SetOptions],
     ) -> Value | Literal[True] | None:
         return cast(
             Value | Literal[True] | None,
