@@ -7,7 +7,7 @@
   <p>ابزارهای پایهٔ تایپ‌دار و async برای Redis و Valkey</p>
   <p>بر پایهٔ فرمان‌های مشترک <a href="https://redis.io/">Redis</a> و <a href="https://valkey.io/">Valkey</a></p>
   <p>
-    <a href="CHANGELOG.md#010dev0"><img alt="پیش‌نمایش توسعهٔ 0.1.0.dev0" src="https://img.shields.io/badge/version-0.1.0.dev0-DA3442"></a>
+    <a href="CHANGELOG.md#010"><img alt="نسخهٔ 0.1.0" src="https://img.shields.io/badge/version-0.1.0-DA3442"></a>
     <a href="CONTRIBUTING.md"><img alt="پایتون ۳.۱۱ تا ۳.۱۴" src="https://img.shields.io/badge/Python-3.11%E2%80%933.14-3776AB?logo=python&amp;logoColor=white"></a>
     <a href="LICENSE"><img alt="مجوز MIT" src="https://img.shields.io/badge/license-MIT-7C3AED"></a>
   </p>
@@ -22,6 +22,10 @@
 Papilio Redis یک کلاینت async تایپ‌دار برای Redis و Valkey ارائه می‌دهد. مدیریت pool، فرمان خام، اسکریپت Lua و تزریق اختیاری Dishka از همین کلاینت در دسترس‌اند. [راهنمای کلاینت](docs/client.md)
 
 [راهنمای Storeهای تایپ‌دار](docs/store.md) مدل‌های `slots` و کار با ساختارهای بومی Redis و Valkey را نشان می‌دهد.
+
+```bash
+pip install papilio-redis
+```
 
 ```python
 from papilio_redis import Client

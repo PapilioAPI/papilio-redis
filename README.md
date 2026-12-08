@@ -7,7 +7,7 @@
   <p>Typed async building blocks for Redis and Valkey.</p>
   <p>Built on the shared command set of <a href="https://redis.io/">Redis</a> and <a href="https://valkey.io/">Valkey</a>.</p>
   <p>
-    <a href="CHANGELOG.md#010dev0"><img alt="Development preview 0.1.0.dev0" src="https://img.shields.io/badge/version-0.1.0.dev0-DA3442"></a>
+    <a href="CHANGELOG.md#010"><img alt="Version 0.1.0" src="https://img.shields.io/badge/version-0.1.0-DA3442"></a>
     <a href="CONTRIBUTING.md"><img alt="Python 3.11–3.14" src="https://img.shields.io/badge/Python-3.11%E2%80%933.14-3776AB?logo=python&amp;logoColor=white"></a>
     <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-7C3AED"></a>
   </p>
@@ -25,6 +25,10 @@ Dishka integration. [Client guide](docs/client.md)
 
 Use [typed stores](docs/store.md) for native data structures, with slotted
 models for flat records, stream payloads, and JSON documents.
+
+```bash
+pip install papilio-redis
+```
 
 ```python
 from papilio_redis import Client

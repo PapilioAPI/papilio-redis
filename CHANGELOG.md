@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0.dev0
+## 0.1.0
 
 - Add typed async clients for Redis and Valkey, including native Cluster
   and Sentinel connections, pool ownership, raw commands and Lua.
