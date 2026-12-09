@@ -1,20 +1,24 @@
-<div align="center">
+<div align="center" dir="rtl">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.webp">
     <img src="assets/logo-light.webp" width="540" alt="Papilio Redis">
   </picture>
   <h1>Papilio Redis</h1>
-  <p>ابزارهای پایهٔ تایپ‌دار و async برای Redis و Valkey</p>
+  <p>ابزارهای پایهٔ تایپ‌دار و async برای Redis و Valkey در برنامه‌های ماژولار پایتون</p>
   <p>بر پایهٔ فرمان‌های مشترک <a href="https://redis.io/">Redis</a> و <a href="https://valkey.io/">Valkey</a></p>
   <p>
-    <a href="CHANGELOG.md#010"><img alt="نسخهٔ 0.1.0" src="https://img.shields.io/badge/version-0.1.0-DA3442"></a>
-    <a href="CONTRIBUTING.md"><img alt="پایتون ۳.۱۱ تا ۳.۱۴" src="https://img.shields.io/badge/Python-3.11%E2%80%933.14-3776AB?logo=python&amp;logoColor=white"></a>
+    <a href="CHANGELOG.md"><img alt="نسخهٔ مخزن 0.1.0" src="https://img.shields.io/badge/version-0.1.0-DA3442"></a>
+    <a href="https://pypi.org/project/papilio-redis/"><img alt="نسخهٔ منتشرشده در PyPI" src="https://img.shields.io/pypi/v/papilio-redis?color=DA3442"></a>
+    <a href="https://t.me/papilio_framework"><img alt="کانال تلگرام Papilio" src="https://img.shields.io/badge/Telegram-Papilio-26A5E4?logo=telegram&amp;logoColor=white"></a>
+    <a href="https://pypi.org/project/papilio-redis/"><img alt="پایتون 3.11–3.14" src="https://img.shields.io/badge/Python-3.11%E2%80%933.14-3776AB?logo=python&amp;logoColor=white"></a>
     <a href="LICENSE"><img alt="مجوز MIT" src="https://img.shields.io/badge/license-MIT-7C3AED"></a>
   </p>
   <p>
     <a href="docs/README.md">مستندات</a> ·
+    <a href="https://github.com/amupouya/papilio-redis/releases">انتشارها</a> ·
     <a href="CHANGELOG.md">تغییرات</a> ·
     <a href="CONTRIBUTING.md">مشارکت</a> ·
+    <a href="https://github.com/amupouya/papilio-redis/actions/workflows/ci.yml">CI</a> ·
     <a href="README.md">English</a>
   </p>
 </div>

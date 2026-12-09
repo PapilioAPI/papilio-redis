@@ -4,17 +4,21 @@
     <img src="assets/logo-light.webp" width="540" alt="Papilio Redis">
   </picture>
   <h1>Papilio Redis</h1>
-  <p>Typed async building blocks for Redis and Valkey.</p>
+  <p>Typed async Redis and Valkey primitives for modular Python applications.</p>
   <p>Built on the shared command set of <a href="https://redis.io/">Redis</a> and <a href="https://valkey.io/">Valkey</a>.</p>
   <p>
-    <a href="CHANGELOG.md#010"><img alt="Version 0.1.0" src="https://img.shields.io/badge/version-0.1.0-DA3442"></a>
-    <a href="CONTRIBUTING.md"><img alt="Python 3.11–3.14" src="https://img.shields.io/badge/Python-3.11%E2%80%933.14-3776AB?logo=python&amp;logoColor=white"></a>
+    <a href="CHANGELOG.md"><img alt="Repository version 0.1.0" src="https://img.shields.io/badge/version-0.1.0-DA3442"></a>
+    <a href="https://pypi.org/project/papilio-redis/"><img alt="Published version on PyPI" src="https://img.shields.io/pypi/v/papilio-redis?color=DA3442"></a>
+    <a href="https://t.me/papilio_framework"><img alt="Papilio Telegram channel" src="https://img.shields.io/badge/Telegram-Papilio-26A5E4?logo=telegram&amp;logoColor=white"></a>
+    <a href="https://pypi.org/project/papilio-redis/"><img alt="Python 3.11–3.14" src="https://img.shields.io/badge/Python-3.11%E2%80%933.14-3776AB?logo=python&amp;logoColor=white"></a>
     <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-7C3AED"></a>
   </p>
   <p>
     <a href="docs/README.md">Documentation</a> ·
+    <a href="https://github.com/amupouya/papilio-redis/releases">Releases</a> ·
     <a href="CHANGELOG.md">Changelog</a> ·
     <a href="CONTRIBUTING.md">Contributing</a> ·
+    <a href="https://github.com/amupouya/papilio-redis/actions/workflows/ci.yml">CI</a> ·
     <a href="README.fa.md">فارسی</a>
   </p>
 </div>
