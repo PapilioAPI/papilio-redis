@@ -52,13 +52,6 @@ PAPILIO_TEST_REDIS_URL=redis://127.0.0.1:6379/0 python -m pytest
 
 تست، دادهٔ باینری، نوشتن شرطی با زمان انقضا و اجرای اسکریپت اتمیک با ساعت سرور را بررسی می‌کند. [راهنمای مشارکت](CONTRIBUTING.md)
 
-## خانوادهٔ Papilio
-
-Papilio Redis قرار است عملیات مشترک ذخیره‌سازی را برای کش در
-[Papilio Tools](https://github.com/amupouya/papilio-tools) و محدودیت نرخ در
-[Papilio API](https://github.com/amupouya/papilio-api) فراهم کند.
-[کانال Papilio Framework](https://t.me/papilio_framework)
-
 ## مجوز
 
 [MIT](LICENSE)

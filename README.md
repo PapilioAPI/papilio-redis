@@ -57,13 +57,6 @@ PAPILIO_TEST_REDIS_URL=redis://127.0.0.1:6379/0 python -m pytest
 The test checks binary values, conditional writes with expiry, and atomic
 scripting using the server clock. See the [contributor guide](CONTRIBUTING.md).
 
-## Papilio ecosystem
-
-Papilio Redis will supply shared datastore operations to
-[Papilio Tools](https://github.com/amupouya/papilio-tools) for caching and to
-[Papilio API](https://github.com/amupouya/papilio-api) for rate limiting.
-Follow the [Papilio Framework channel](https://t.me/papilio_framework).
-
 ## License
 
 [MIT](LICENSE)
