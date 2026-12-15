@@ -53,7 +53,9 @@ class ClusterClient(ClientBase[Value, RedisCluster]):
         **options: Unpack[ClusterOptions],
     ) -> ClusterClient[bytes] | ClusterClient[str]:
         check_url(url)
-        options.setdefault("retry", Retry(NoBackoff(), 0))
+        backoff = NoBackoff()
+        retry = Retry(backoff, 0)
+        options.setdefault("retry", retry)
         native = RedisCluster.from_url(
             url, decode_responses=decode_responses, legacy_responses=False, **options
         )
@@ -95,7 +97,8 @@ class ClusterClient(ClientBase[Value, RedisCluster]):
         *args: EncodableT,
         target_nodes: str | ClusterNode | list[ClusterNode] | None = None,
     ) -> object:
-        return await receive(self._execute(command, *args, target_nodes=target_nodes))
+        pending = self._execute(command, *args, target_nodes=target_nodes)
+        return await receive(pending)
 
     def pipeline(self, *, transaction: bool = False) -> ClusterPipeline:
         return self.native.pipeline(transaction=transaction)
@@ -114,9 +117,12 @@ class ClusterClient(ClientBase[Value, RedisCluster]):
         return receive_iter(keys)
 
     async def mget_nonatomic(self, keys: Sequence[KeyT], /) -> list[Value | None]:
-        return cast(list[Value | None], await receive(self.native.mget_nonatomic(keys)))
+        command = self.native.mget_nonatomic(keys)
+        reply = await receive(command)
+        return cast(list[Value | None], reply)
 
     async def mset_nonatomic(
         self, values: Mapping[AnyKeyT, EncodableT], /
     ) -> list[bool]:
-        return await receive(self.native.mset_nonatomic(values))
+        command = self.native.mset_nonatomic(values)
+        return await receive(command)

@@ -78,7 +78,9 @@ class Client(ClientBase[Value, Redis]):
         url: str, /, *, decode_responses: bool = False, **options: Unpack[ClientOptions]
     ) -> Client[bytes] | Client[str]:
         check_url(url)
-        options.setdefault("retry", Retry(NoBackoff(), 0))
+        backoff = NoBackoff()
+        retry = Retry(backoff, 0)
+        options.setdefault("retry", retry)
         pool_timeout = options.pop("pool_timeout", None)
         if pool_timeout is None:
             native = redis_from_url(
@@ -195,7 +197,9 @@ class Client(ClientBase[Value, Redis]):
     ) -> Client[bytes] | Client[str]:
         factory = cast(_SentinelFactory, sentinel)
         connect = factory.slave_for if replica else factory.master_for
-        options.setdefault("retry", Retry(NoBackoff(), 0))
+        backoff = NoBackoff()
+        retry = Retry(backoff, 0)
+        options.setdefault("retry", retry)
         native = connect(
             name, decode_responses=decode_responses, legacy_responses=False, **options
         )
@@ -218,11 +222,9 @@ class Client(ClientBase[Value, Redis]):
         count: int | None = None,
         kind: str | None = None,
     ) -> tuple[int, list[Value]]:
-        return await receive(
-            cast(_StandaloneCommands[Value], self.native).scan(
-                cursor, match, count, _type=kind
-            )
-        )
+        commands = cast(_StandaloneCommands[Value], self.native)
+        command = commands.scan(cursor, match, count, _type=kind)
+        return await receive(command)
 
     def scan_iter(
         self,
@@ -235,4 +237,5 @@ class Client(ClientBase[Value, Redis]):
         return receive_iter(keys)
 
     async def execute(self, command: str, /, *args: EncodableT) -> object:
-        return await receive(self._execute(command, *args))
+        pending = self._execute(command, *args)
+        return await receive(pending)

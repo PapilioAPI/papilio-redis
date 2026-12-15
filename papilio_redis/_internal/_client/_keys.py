@@ -33,54 +33,76 @@ class GetExpiryOptions(_ExpiryOptions, total=False):
 
 class KeyCommands(Wire[Value, Native]):
     async def exists(self, *keys: KeyT) -> int:
-        return await receive(self.native.exists(*keys))
+        command = self.native.exists(*keys)
+        return await receive(command)
 
     async def delete(self, *keys: KeyT) -> int:
-        return await receive(self.native.delete(*keys))
+        command = self.native.delete(*keys)
+        return await receive(command)
 
     async def unlink(self, *keys: KeyT) -> int:
-        return await receive(self.native.unlink(*keys))
+        command = self.native.unlink(*keys)
+        return await receive(command)
 
     async def type(self, key: KeyT, /) -> Value:
-        return cast(Value, await receive(self.native.type(key)))
+        command = self.native.type(key)
+        reply = await receive(command)
+        return cast(Value, reply)
 
     async def pttl(self, key: KeyT, /) -> int:
-        return await receive(self.native.pttl(key))
+        command = self.native.pttl(key)
+        return await receive(command)
 
     async def ttl(self, key: KeyT, /) -> int:
-        return await receive(self.native.ttl(key))
+        command = self.native.ttl(key)
+        return await receive(command)
 
     async def pexpire(self, key: KeyT, milliseconds: int | timedelta, /) -> bool:
-        return await receive(self.native.pexpire(key, milliseconds))
+        command = self.native.pexpire(key, milliseconds)
+        return await receive(command)
 
     async def persist(self, key: KeyT, /) -> bool:
-        return await receive(self.native.persist(key))
+        command = self.native.persist(key)
+        return await receive(command)
 
     async def get(self, key: KeyT, /) -> Value | None:
-        return cast(Value | None, await receive(self.native.get(key)))
+        command = self.native.get(key)
+        reply = await receive(command)
+        return cast(Value | None, reply)
 
     async def mget(self, keys: Sequence[KeyT], /) -> list[Value | None]:
-        return cast(list[Value | None], await receive(self.native.mget(keys)))
+        command = self.native.mget(keys)
+        reply = await receive(command)
+        return cast(list[Value | None], reply)
 
     async def mset(self, values: Mapping[Key, EncodableT], /) -> bool:
-        return await receive(self.native.mset(values))
+        command = self.native.mset(values)
+        return await receive(command)
 
     async def getdel(self, key: KeyT, /) -> Value | None:
-        return cast(Value | None, await receive(self.native.getdel(key)))
+        command = self.native.getdel(key)
+        reply = await receive(command)
+        return cast(Value | None, reply)
 
     async def getex(
         self, key: KeyT, /, **options: Unpack[GetExpiryOptions]
     ) -> Value | None:
-        return cast(Value | None, await receive(self.native.getex(key, **options)))
+        command = self.native.getex(key, **options)
+        reply = await receive(command)
+        return cast(Value | None, reply)
 
     async def incrby(self, key: KeyT, amount: int = 1, /) -> int:
-        return await receive(self.native.incrby(key, amount))
+        command = self.native.incrby(key, amount)
+        return await receive(command)
 
     async def incrbyfloat(self, key: KeyT, amount: float = 1, /) -> float:
-        return await receive(self.native.incrbyfloat(key, amount))
+        command = self.native.incrbyfloat(key, amount)
+        return await receive(command)
 
     async def getrange(self, key: KeyT, start: int, end: int, /) -> Value:
-        return cast(Value, await receive(self.native.getrange(key, start, end)))
+        command = self.native.getrange(key, start, end)
+        reply = await receive(command)
+        return cast(Value, reply)
 
     @overload
     async def set(
@@ -124,7 +146,6 @@ class KeyCommands(Wire[Value, Native]):
         get: bool = False,
         **options: Unpack[SetOptions],
     ) -> Value | Literal[True] | None:
-        return cast(
-            Value | Literal[True] | None,
-            await receive(self.native.set(key, value, get=get, **options)),
-        )
+        command = self.native.set(key, value, get=get, **options)
+        reply = await receive(command)
+        return cast(Value | Literal[True] | None, reply)

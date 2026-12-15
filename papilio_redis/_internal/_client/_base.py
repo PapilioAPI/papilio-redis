@@ -50,10 +50,14 @@ class ClientBase(
             await self.native.aclose()
 
     async def ping(self) -> bool:
-        return cast(bool, await receive(self._execute("PING")))
+        command = self._execute("PING")
+        reply = await receive(command)
+        return cast(bool, reply)
 
     async def time(self) -> tuple[int, int]:
-        return cast(tuple[int, int], await receive(self._execute("TIME")))
+        command = self._execute("TIME")
+        reply = await receive(command)
+        return cast(tuple[int, int], reply)
 
     @property
     def modules(self) -> AsyncRedisModuleCommands:

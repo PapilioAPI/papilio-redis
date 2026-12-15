@@ -19,11 +19,11 @@ class ScriptCommands(Wire[Value, Native]):
         args: Sequence[EncodableT] = (),
         read_only: bool = False,
     ) -> object:
-        return await receive(
-            self._execute(
-                "EVAL_RO" if read_only else "EVAL", source, len(keys), *keys, *args
-            )
+        size = len(keys)
+        command = self._execute(
+            "EVAL_RO" if read_only else "EVAL", source, size, *keys, *args
         )
+        return await receive(command)
 
     async def evalsha(
         self,
@@ -34,11 +34,11 @@ class ScriptCommands(Wire[Value, Native]):
         args: Sequence[EncodableT] = (),
         read_only: bool = False,
     ) -> object:
-        return await receive(
-            self._execute(
-                "EVALSHA_RO" if read_only else "EVALSHA", sha, len(keys), *keys, *args
-            )
+        size = len(keys)
+        command = self._execute(
+            "EVALSHA_RO" if read_only else "EVALSHA", sha, size, *keys, *args
         )
+        return await receive(command)
 
     async def fcall(
         self,
@@ -49,11 +49,11 @@ class ScriptCommands(Wire[Value, Native]):
         args: Sequence[EncodableT] = (),
         read_only: bool = False,
     ) -> object:
-        return await receive(
-            self._execute(
-                "FCALL_RO" if read_only else "FCALL", name, len(keys), *keys, *args
-            )
+        size = len(keys)
+        command = self._execute(
+            "FCALL_RO" if read_only else "FCALL", name, size, *keys, *args
         )
+        return await receive(command)
 
     def script(self, source: str | bytes, /) -> Script:
         return Script(self.native, source)
@@ -66,4 +66,5 @@ class Script:
     async def __call__(
         self, *, keys: Sequence[KeyT] = (), args: Sequence[EncodableT] = ()
     ) -> object:
-        return await receive(self._native(keys=keys, args=args))
+        command = self._native(keys=keys, args=args)
+        return await receive(command)
