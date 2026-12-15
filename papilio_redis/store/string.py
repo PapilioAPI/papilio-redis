@@ -12,7 +12,9 @@ class String(Values[T]):
     """Native strings or opaque values encoded by a caller-supplied codec."""
 
     async def get(self, id: Id, /) -> T | None:
-        return self._value(await self._db.get(self.key(id)))
+        key = self.key(id)
+        reply = await self._db.get(key)
+        return self._value(reply)
 
     async def write(
         self,
@@ -28,9 +30,9 @@ class String(Values[T]):
         options: SetOptions = {"keepttl": keep_ttl, "nx": nx, "xx": xx}
         if ttl is not None:
             options["px"] = ttl
-        return (
-            await self._db.set(self.key(id), self._encode(value), **options)
-        ) is True
+        key = self.key(id)
+        encoded_value = self._encode(value)
+        return await self._db.set(key, encoded_value, **options) is True
 
     async def compare_and_write(
         self,
@@ -48,19 +50,18 @@ class String(Values[T]):
             options.extend(("PX", milliseconds(ttl)))
         if keep_ttl:
             options.append("KEEPTTL")
-        return bool(
-            await self._run(
-                "SET",
-                self.key(id),
-                self._encode(value),
-                "IFEQ",
-                self._encode(expected),
-                *options,
-            )
+        key = self.key(id)
+        encoded_value = self._encode(value)
+        encoded_expected = self._encode(expected)
+        reply = await self._run(
+            "SET", key, encoded_value, "IFEQ", encoded_expected, *options
         )
+        return bool(reply)
 
     async def get_delete(self, id: Id, /) -> T | None:
-        return self._value(await self._db.getdel(self.key(id)))
+        key = self.key(id)
+        reply = await self._db.getdel(key)
+        return self._value(reply)
 
     async def get_expire(
         self, id: Id, /, *, ttl: TTL | None = None, persist: bool = False
@@ -68,7 +69,9 @@ class String(Values[T]):
         options: GetExpiryOptions = {"persist": persist}
         if ttl is not None:
             options["px"] = ttl
-        return self._value(await self._db.getex(self.key(id), **options))
+        key = self.key(id)
+        reply = await self._db.getex(key, **options)
+        return self._value(reply)
 
     async def get_many(self, ids: Sequence[Id], /) -> list[T | None]:
         if not ids:
@@ -94,28 +97,33 @@ class String(Values[T]):
     async def write_many_nonatomic(self, values: Mapping[KeyId, T], /) -> bool:
         if not values or not isinstance(self._db, ClusterClient):
             return await self.write_many(values)
-        return all(
-            await self._db.mset_nonatomic(
-                {self.key(id): self._encode(value) for id, value in values.items()}
-            )
+        reply = await self._db.mset_nonatomic(
+            {self.key(id): self._encode(value) for id, value in values.items()}
         )
+        return all(reply)
 
     async def incr(self, id: Id, amount: int = 1, /) -> int:
         self._require_raw()
-        return await self._db.incrby(self.key(id), amount)
+        key = self.key(id)
+        return await self._db.incrby(key, amount)
 
     async def incr_float(self, id: Id, amount: float = 1, /) -> float:
         self._require_raw()
-        return await self._db.incrbyfloat(self.key(id), amount)
+        key = self.key(id)
+        return await self._db.incrbyfloat(key, amount)
 
     async def range(self, id: Id, start: int, end: int, /) -> WireValue:
         self._require_raw()
-        return await self._db.getrange(self.key(id), start, end)
+        key = self.key(id)
+        return await self._db.getrange(key, start, end)
 
     async def append(self, id: Id, value: T, /) -> int:
         self._require_raw()
-        return await self._int("APPEND", self.key(id), self._encode(value))
+        key = self.key(id)
+        encoded_value = self._encode(value)
+        return await self._int("APPEND", key, encoded_value)
 
     async def length(self, id: Id, /) -> int:
         self._require_raw()
-        return await self._int("STRLEN", self.key(id))
+        key = self.key(id)
+        return await self._int("STRLEN", key)

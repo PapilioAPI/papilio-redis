@@ -15,21 +15,26 @@ class List(Values[T]):
     """Native ordered values. Explicit blocking methods use the borrowed client."""
 
     async def push_left(self, id: Id, /, *values: T) -> int:
-        return await self._db.lpush(self.key(id), *(self._encode(v) for v in values))
+        key = self.key(id)
+        return await self._db.lpush(key, *(self._encode(v) for v in values))
 
     async def push_right(self, id: Id, /, *values: T) -> int:
-        return await self._db.rpush(self.key(id), *(self._encode(v) for v in values))
+        key = self.key(id)
+        return await self._db.rpush(key, *(self._encode(v) for v in values))
 
     async def pop_left(self, id: Id, /) -> T | None:
-        return self._value(await self._db.lpop(self.key(id)))
+        key = self.key(id)
+        reply = await self._db.lpop(key)
+        return self._value(reply)
 
     async def pop_right(self, id: Id, /) -> T | None:
-        return self._value(await self._db.rpop(self.key(id)))
+        key = self.key(id)
+        reply = await self._db.rpop(key)
+        return self._value(reply)
 
     async def pop_many(self, id: Id, count: int, /, *, side: Side = "LEFT") -> list[T]:
-        result = await self._run(
-            "LPOP" if side == "LEFT" else "RPOP", self.key(id), count
-        )
+        key = self.key(id)
+        result = await self._run("LPOP" if side == "LEFT" else "RPOP", key, count)
         return self._values(result) if result is not None else []
 
     async def insert(
@@ -41,27 +46,39 @@ class List(Values[T]):
         *,
         where: Literal["BEFORE", "AFTER"] = "AFTER",
     ) -> int:
-        return await self._int(
-            "LINSERT", self.key(id), where, self._encode(pivot), self._encode(value)
-        )
+        key = self.key(id)
+        encoded_pivot = self._encode(pivot)
+        encoded_value = self._encode(value)
+        return await self._int("LINSERT", key, where, encoded_pivot, encoded_value)
 
     async def get(self, id: Id, index: int, /) -> T | None:
-        return self._value(await self._db.lindex(self.key(id), index))
+        key = self.key(id)
+        reply = await self._db.lindex(key, index)
+        return self._value(reply)
 
     async def write(self, id: Id, index: int, value: T, /) -> bool:
-        return bool(await self._run("LSET", self.key(id), index, self._encode(value)))
+        key = self.key(id)
+        encoded_value = self._encode(value)
+        reply = await self._run("LSET", key, index, encoded_value)
+        return bool(reply)
 
     async def range(self, id: Id, start: int = 0, end: int = -1, /) -> list[T]:
-        return self._values(await self._db.lrange(self.key(id), start, end))
+        key = self.key(id)
+        reply = await self._db.lrange(key, start, end)
+        return self._values(reply)
 
     async def trim(self, id: Id, start: int, end: int, /) -> bool:
-        return await self._db.ltrim(self.key(id), start, end)
+        key = self.key(id)
+        return await self._db.ltrim(key, start, end)
 
     async def remove(self, id: Id, value: T, /, *, count: int = 0) -> int:
-        return await self._int("LREM", self.key(id), count, self._encode(value))
+        key = self.key(id)
+        encoded_value = self._encode(value)
+        return await self._int("LREM", key, count, encoded_value)
 
     async def length(self, id: Id, /) -> int:
-        return await self._db.llen(self.key(id))
+        key = self.key(id)
+        return await self._db.llen(key)
 
     async def move(
         self,
@@ -72,15 +89,12 @@ class List(Values[T]):
         source_side: Side = "RIGHT",
         destination_side: Side = "LEFT",
     ) -> T | None:
-        return self._value(
-            await self._run(
-                "LMOVE",
-                self.key(source),
-                self.key(destination),
-                source_side,
-                destination_side,
-            )
+        source_key = self.key(source)
+        destination_key = self.key(destination)
+        reply = await self._run(
+            "LMOVE", source_key, destination_key, source_side, destination_side
         )
+        return self._value(reply)
 
     async def blocking_move(
         self,
@@ -92,16 +106,17 @@ class List(Values[T]):
         source_side: Side = "RIGHT",
         destination_side: Side = "LEFT",
     ) -> T | None:
-        return self._value(
-            await self._run(
-                "BLMOVE",
-                self.key(source),
-                self.key(destination),
-                source_side,
-                destination_side,
-                timeout,
-            )
+        source_key = self.key(source)
+        destination_key = self.key(destination)
+        reply = await self._run(
+            "BLMOVE",
+            source_key,
+            destination_key,
+            source_side,
+            destination_side,
+            timeout,
         )
+        return self._value(reply)
 
     async def blocking_pop(
         self,
@@ -111,13 +126,15 @@ class List(Values[T]):
         timeout: float,
         side: Side = "LEFT",
     ) -> ListItem[T] | None:
+        store_key = self.key(id)
         result = await self._run(
             "BLPOP" if side == "LEFT" else "BRPOP",
-            self.key(id),
+            store_key,
             *(self.key(other) for other in others),
             timeout,
         )
         if result is None:
             return None
         key, value = cast(tuple[WireValue, WireValue], result)
-        return ListItem(key, self._decode(value))
+        decoded = self._decode(value)
+        return ListItem(key, decoded)

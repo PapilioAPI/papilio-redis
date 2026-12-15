@@ -42,37 +42,34 @@ class ZSet(SortedSetAlgebra[T]):
             for value, score in scores.items()
             for token in (score, self._encode(value))
         )
-        return await self._int("ZADD", self.key(id), *args)
+        key = self.key(id)
+        return await self._int("ZADD", key, *args)
 
     async def incr(self, id: Id, member: T, amount: float = 1, /) -> float:
-        return float(
-            cast(
-                Score,
-                await self._run("ZINCRBY", self.key(id), amount, self._encode(member)),
-            )
-        )
+        key = self.key(id)
+        encoded_member = self._encode(member)
+        reply = await self._run("ZINCRBY", key, amount, encoded_member)
+        typed_value = cast(Score, reply)
+        return float(typed_value)
 
     async def score(self, id: Id, member: T, /) -> float | None:
-        return await self._db.zscore(self.key(id), self._encode(member))
+        key = self.key(id)
+        encoded_member = self._encode(member)
+        return await self._db.zscore(key, encoded_member)
 
     async def scores(self, id: Id, /, *members: T) -> list[float | None]:
         if not members:
             return []
-        result = cast(
-            list[Score | None],
-            await self._run(
-                "ZMSCORE", self.key(id), *(self._encode(m) for m in members)
-            ),
-        )
+        key = self.key(id)
+        reply = await self._run("ZMSCORE", key, *(self._encode(m) for m in members))
+        result = cast(list[Score | None], reply)
         return [None if score is None else float(score) for score in result]
 
     async def rank(self, id: Id, member: T, /, *, reverse: bool = False) -> int | None:
-        return cast(
-            int | None,
-            await self._run(
-                "ZREVRANK" if reverse else "ZRANK", self.key(id), self._encode(member)
-            ),
-        )
+        key = self.key(id)
+        encoded_member = self._encode(member)
+        reply = await self._run("ZREVRANK" if reverse else "ZRANK", key, encoded_member)
+        return cast(int | None, reply)
 
     async def range(
         self,
@@ -86,18 +83,18 @@ class ZSet(SortedSetAlgebra[T]):
         limit: tuple[int, int] | None = None,
     ) -> list[T]:
         offset, num = limit or (None, None)
-        return self._values(
-            await self._db.zrange(
-                self.key(id),
-                start,
-                end,
-                desc=reverse,
-                byscore=by == "score",
-                bylex=by == "lex",
-                offset=offset,
-                num=num,
-            )
+        key = self.key(id)
+        reply = await self._db.zrange(
+            key,
+            start,
+            end,
+            desc=reverse,
+            byscore=by == "score",
+            bylex=by == "lex",
+            offset=offset,
+            num=num,
         )
+        return self._values(reply)
 
     async def range_with_scores(
         self,
@@ -111,30 +108,27 @@ class ZSet(SortedSetAlgebra[T]):
         limit: tuple[int, int] | None = None,
     ) -> list[Scored[T]]:
         offset, num = limit or (None, None)
-        return self._scored(
-            await self._db.zrange_with_scores(
-                self.key(id),
-                start,
-                end,
-                desc=reverse,
-                byscore=by_score,
-                offset=offset,
-                num=num,
-            )
+        key = self.key(id)
+        reply = await self._db.zrange_with_scores(
+            key, start, end, desc=reverse, byscore=by_score, offset=offset, num=num
         )
+        return self._scored(reply)
 
     async def pop_min(self, id: Id, count: int = 1, /) -> list[Scored[T]]:
-        return self._scored(await self._run("ZPOPMIN", self.key(id), count))
+        key = self.key(id)
+        reply = await self._run("ZPOPMIN", key, count)
+        return self._scored(reply)
 
     async def pop_max(self, id: Id, count: int = 1, /) -> list[Scored[T]]:
-        return self._scored(await self._run("ZPOPMAX", self.key(id), count))
+        key = self.key(id)
+        reply = await self._run("ZPOPMAX", key, count)
+        return self._scored(reply)
 
     async def remove(self, id: Id, /, *members: T) -> int:
-        return (
-            await self._db.zrem(self.key(id), *(self._encode(m) for m in members))
-            if members
-            else 0
-        )
+        if not members:
+            return 0
+        key = self.key(id)
+        return await self._db.zrem(key, *(self._encode(m) for m in members))
 
     async def remove_range(
         self,
@@ -150,10 +144,12 @@ class ZSet(SortedSetAlgebra[T]):
             "score": "ZREMRANGEBYSCORE",
             "lex": "ZREMRANGEBYLEX",
         }[by]
-        return await self._int(command, self.key(id), start, end)
+        key = self.key(id)
+        return await self._int(command, key, start, end)
 
     async def count(self, id: Id, /) -> int:
-        return await self._db.zcard(self.key(id))
+        key = self.key(id)
+        return await self._db.zcard(key)
 
     async def count_range(
         self,
@@ -164,8 +160,9 @@ class ZSet(SortedSetAlgebra[T]):
         *,
         by: Literal["score", "lex"] = "score",
     ) -> int:
+        key = self.key(id)
         return await self._int(
-            "ZCOUNT" if by == "score" else "ZLEXCOUNT", self.key(id), start, end
+            "ZCOUNT" if by == "score" else "ZLEXCOUNT", key, start, end
         )
 
     async def scan(
@@ -182,7 +179,7 @@ class ZSet(SortedSetAlgebra[T]):
             args.extend(("MATCH", match))
         if count is not None:
             args.extend(("COUNT", count))
-        cursor, rows = cast(
-            tuple[int, object], await self._run("ZSCAN", self.key(id), cursor, *args)
-        )
+        key = self.key(id)
+        reply = await self._run("ZSCAN", key, cursor, *args)
+        cursor, rows = cast(tuple[int, object], reply)
         return cursor, self._scored(rows)

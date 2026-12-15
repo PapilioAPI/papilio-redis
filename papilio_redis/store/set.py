@@ -13,52 +13,57 @@ class Set(Values[T]):
         return {self._decode(value) for value in cast(set[WireValue], values)}
 
     async def add(self, id: Id, /, *values: T) -> int:
-        return (
-            await self._db.sadd(self.key(id), *(self._encode(v) for v in values))
-            if values
-            else 0
-        )
+        if not values:
+            return 0
+        key = self.key(id)
+        return await self._db.sadd(key, *(self._encode(v) for v in values))
 
     async def remove(self, id: Id, /, *values: T) -> int:
-        return (
-            await self._db.srem(self.key(id), *(self._encode(v) for v in values))
-            if values
-            else 0
-        )
+        if not values:
+            return 0
+        key = self.key(id)
+        return await self._db.srem(key, *(self._encode(v) for v in values))
 
     async def contains(self, id: Id, value: T, /) -> bool:
-        return await self._db.sismember(self.key(id), self._encode(value))
+        key = self.key(id)
+        encoded_value = self._encode(value)
+        return await self._db.sismember(key, encoded_value)
 
     async def contains_many(self, id: Id, /, *values: T) -> list[bool]:
         if not values:
             return []
-        return [
-            bool(value)
-            for value in cast(
-                list[int | bool],
-                await self._run(
-                    "SMISMEMBER", self.key(id), *(self._encode(v) for v in values)
-                ),
-            )
-        ]
+        key = self.key(id)
+        reply = await self._run("SMISMEMBER", key, *(self._encode(v) for v in values))
+        results = cast(list[int | bool], reply)
+        return [bool(value) for value in results]
 
     async def members(self, id: Id, /) -> set[T]:
-        return self._members(await self._db.smembers(self.key(id)))
+        key = self.key(id)
+        reply = await self._db.smembers(key)
+        return self._members(reply)
 
     async def count(self, id: Id, /) -> int:
-        return await self._db.scard(self.key(id))
+        key = self.key(id)
+        return await self._db.scard(key)
 
     async def random(self, id: Id, /) -> T | None:
-        return self._value(await self._run("SRANDMEMBER", self.key(id)))
+        key = self.key(id)
+        reply = await self._run("SRANDMEMBER", key)
+        return self._value(reply)
 
     async def random_many(self, id: Id, count: int, /) -> list[T]:
-        return self._values(await self._run("SRANDMEMBER", self.key(id), count))
+        key = self.key(id)
+        reply = await self._run("SRANDMEMBER", key, count)
+        return self._values(reply)
 
     async def pop(self, id: Id, /) -> T | None:
-        return self._value(await self._run("SPOP", self.key(id)))
+        key = self.key(id)
+        reply = await self._run("SPOP", key)
+        return self._value(reply)
 
     async def pop_many(self, id: Id, count: int, /) -> set[T]:
-        result = await self._run("SPOP", self.key(id), count)
+        key = self.key(id)
+        result = await self._run("SPOP", key, count)
         return self._members(result) if result else set()
 
     async def scan(
@@ -75,33 +80,32 @@ class Set(Values[T]):
             options.extend(("MATCH", match))
         if count is not None:
             options.extend(("COUNT", count))
-        cursor, values = cast(
-            tuple[int, list[WireValue]],
-            await self._run("SSCAN", self.key(id), cursor, *options),
-        )
+        key = self.key(id)
+        reply = await self._run("SSCAN", key, cursor, *options)
+        cursor, values = cast(tuple[int, list[WireValue]], reply)
         return cursor, self._values(values)
 
     async def move(self, source: Id, destination: Id, value: T, /) -> bool:
-        return bool(
-            await self._run(
-                "SMOVE", self.key(source), self.key(destination), self._encode(value)
-            )
-        )
+        source_key = self.key(source)
+        destination_key = self.key(destination)
+        encoded_value = self._encode(value)
+        reply = await self._run("SMOVE", source_key, destination_key, encoded_value)
+        return bool(reply)
 
     async def union(self, id: Id, /, *others: Id) -> set[T]:
-        return self._members(
-            await self._db.sunion(self.key(id), *(self.key(k) for k in others))
-        )
+        key = self.key(id)
+        reply = await self._db.sunion(key, *(self.key(k) for k in others))
+        return self._members(reply)
 
     async def intersection(self, id: Id, /, *others: Id) -> set[T]:
-        return self._members(
-            await self._db.sinter(self.key(id), *(self.key(k) for k in others))
-        )
+        key = self.key(id)
+        reply = await self._db.sinter(key, *(self.key(k) for k in others))
+        return self._members(reply)
 
     async def difference(self, id: Id, /, *others: Id) -> set[T]:
-        return self._members(
-            await self._db.sdiff(self.key(id), *(self.key(k) for k in others))
-        )
+        key = self.key(id)
+        reply = await self._db.sdiff(key, *(self.key(k) for k in others))
+        return self._members(reply)
 
     async def combine_to(
         self,
@@ -116,9 +120,8 @@ class Set(Values[T]):
             "intersection": "SINTERSTORE",
             "difference": "SDIFFSTORE",
         }[operation]
+        destination_key = self.key(destination)
+        source_key = self.key(source)
         return await self._int(
-            command,
-            self.key(destination),
-            self.key(source),
-            *(self.key(k) for k in others),
+            command, destination_key, source_key, *(self.key(k) for k in others)
         )

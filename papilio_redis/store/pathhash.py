@@ -17,8 +17,16 @@ class PathHash(Records[T]):
     """Valkey 9.2 path records and native prefix lookups."""
 
     async def get(self, id: Id, path: WireValue, /) -> T | None:
-        raw = await self._run("PHGETALL", self.key(id), path)
-        return self._decode(cast(Fields, wire_map(raw))) if raw else None
+        key = self.key(id)
+        raw = await self._run("PHGETALL", key, path)
+        if not raw:
+            return None
+        return self._decode_record(raw)
+
+    def _decode_record(self, raw: object) -> T:
+        mapping = wire_map(raw)
+        fields = cast(Fields, mapping)
+        return self._decode(fields)
 
     async def write(
         self,
@@ -29,10 +37,12 @@ class PathHash(Records[T]):
         *,
         condition: Literal["FNX", "FXX"] | None = None,
     ) -> bool:
-        return await self._write(id, path, self._write_fields(record), condition)
+        stored_fields = self._write_fields(record)
+        return await self._write(id, path, stored_fields, condition)
 
     async def patch(self, id: Id, path: WireValue, /, **fields: object) -> bool:
-        return await self._write(id, path, self._patch(fields), None)
+        changes = self._patch(fields)
+        return await self._write(id, path, changes, None)
 
     async def _write(
         self,
@@ -45,17 +55,18 @@ class PathHash(Records[T]):
         if not data:
             raise ValueError("A write requires at least one stored field.")
         args = (condition,) if condition else ()
-        return bool(
-            await self._run(
-                "PHSET",
-                self.key(id),
-                path,
-                *args,
-                "FIELDS",
-                len(data),
-                *(token for item in data.items() for token in item),
-            )
+        key = self.key(id)
+        size = len(data)
+        reply = await self._run(
+            "PHSET",
+            key,
+            path,
+            *args,
+            "FIELDS",
+            size,
+            *(token for item in data.items() for token in item),
         )
+        return bool(reply)
 
     async def write_many(self, id: Id, records: Mapping[MemberId, T], /) -> bool:
         if not records:
@@ -65,19 +76,17 @@ class PathHash(Records[T]):
             data = self._write_fields(model)
             args.extend((path, "FIELDS", len(data)))
             args.extend(token for item in data.items() for token in item)
-        return bool(await self._run("PHMSET", *args))
+        reply = await self._run("PHMSET", *args)
+        return bool(reply)
 
     async def read_fields(
         self, id: Id, path: WireValue, /, *fields: WireValue
     ) -> list[WireValue | None]:
-        return (
-            cast(
-                list[WireValue | None],
-                await self._run("PHGET", self.key(id), path, *fields),
-            )
-            if fields
-            else []
-        )
+        if not fields:
+            return []
+        key = self.key(id)
+        reply = await self._run("PHGET", key, path, *fields)
+        return cast(list[WireValue | None], reply)
 
     async def read_many_fields(
         self,
@@ -90,14 +99,15 @@ class PathHash(Records[T]):
             if not fields:
                 raise ValueError("Provide at least one field per path.")
             args.extend((path, "FIELDS", len(fields), *fields))
-        return (
-            cast(list[WireValue | None], await self._run("PHMGET", *args))
-            if queries
-            else []
-        )
+        if not queries:
+            return []
+        reply = await self._run("PHMGET", *args)
+        return cast(list[WireValue | None], reply)
 
     async def has_path(self, id: Id, path: WireValue, /) -> bool:
-        return bool(await self._run("PHPATHEXISTS", self.key(id), path))
+        key = self.key(id)
+        reply = await self._run("PHPATHEXISTS", key, path)
+        return bool(reply)
 
     async def remove_path(
         self,
@@ -108,10 +118,14 @@ class PathHash(Records[T]):
         with_subpaths: bool = False,
     ) -> int:
         args = ("WITHSUBPATHS",) if with_subpaths else ()
-        return await self._int("PHPATHDEL", self.key(id), path, *args)
+        key = self.key(id)
+        return await self._int("PHPATHDEL", key, path, *args)
 
     async def unset(self, id: Id, path: WireValue, /, *fields: WireValue) -> int:
-        return await self._int("PHDEL", self.key(id), path, *fields) if fields else 0
+        if not fields:
+            return 0
+        key = self.key(id)
+        return await self._int("PHDEL", key, path, *fields)
 
     async def prefixes(
         self,
@@ -130,13 +144,14 @@ class PathHash(Records[T]):
             args.extend(("MAXPATHLEN", max_path_length))
         if exclude_self:
             args.append("EXCLUDESELF")
-        rows = cast(
-            list[tuple[WireValue, object]], await self._run("PHPREFIXES", *args)
-        )
-        return [
-            PathRecord(path, self._decode(cast(Fields, wire_map(raw))))
-            for path, raw in rows
-        ]
+        reply = await self._run("PHPREFIXES", *args)
+        rows = cast(list[tuple[WireValue, object]], reply)
+        records: list[PathRecord[T]] = []
+        for path, raw in rows:
+            record = self._decode_record(raw)
+            item = PathRecord(path, record)
+            records.append(item)
+        return records
 
     async def scan_paths(
         self,
@@ -152,9 +167,8 @@ class PathHash(Records[T]):
             args.extend(("PREFIX", prefix))
         if count is not None:
             args.extend(("COUNT", count))
-        next_cursor, paths = cast(
-            tuple[WireValue, list[WireValue]], await self._run("PHPATHSCAN", *args)
-        )
+        reply = await self._run("PHPATHSCAN", *args)
+        next_cursor, paths = cast(tuple[WireValue, list[WireValue]], reply)
         return next_cursor, paths
 
     async def scan_fields(
@@ -172,11 +186,12 @@ class PathHash(Records[T]):
             args.extend(("MATCH", match))
         if count is not None:
             args.extend(("COUNT", count))
-        next_cursor, fields = cast(
-            tuple[WireValue, object], await self._run("PHSCAN", *args)
-        )
-        return int(next_cursor), cast(Fields, wire_map(fields))
+        reply = await self._run("PHSCAN", *args)
+        next_cursor, fields = cast(tuple[WireValue, object], reply)
+        mapping = wire_map(fields)
+        return int(next_cursor), cast(Fields, mapping)
 
     async def count_paths(self, id: Id, /, *, prefix: WireValue | None = None) -> int:
         args = ("PREFIX", prefix) if prefix is not None else ()
-        return await self._int("PHPATHCOUNT", self.key(id), *args)
+        key = self.key(id)
+        return await self._int("PHPATHCOUNT", key, *args)
