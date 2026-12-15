@@ -18,7 +18,8 @@ class Decision:
 
 def decision(reply: object, limit: int, /) -> Decision:
     allowed, remaining, retry_after_ms = cast(list[int], reply)
-    return Decision(bool(allowed), limit, remaining, retry_after_ms)
+    flag = bool(allowed)
+    return Decision(flag, limit, remaining, retry_after_ms)
 
 
 class WindowPolicy:

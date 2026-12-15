@@ -52,4 +52,5 @@ class MultiLimit:
         key = self._prefix + subject
         reply = await _MULTI.run(self._db, key, (cost, *self._config))
         wait, *remaining = cast(list[int], reply)
-        return MultiDecision(wait == 0, tuple(remaining), wait)
+        items = tuple(remaining)
+        return MultiDecision(wait == 0, items, wait)

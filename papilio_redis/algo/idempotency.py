@@ -72,9 +72,11 @@ class Idempotency:
             case 1:
                 return IdempotencyLease(subject, token)
             case 2:
-                return Pending(cast(int, fields[1]))
+                number = cast(int, fields[1])
+                return Pending(number)
             case 3:
-                return Replay(cast(bytes, fields[1]))
+                typed_value = cast(bytes, fields[1])
+                return Replay(typed_value)
             case _:
                 raise IdempotencyConflict("The key belongs to a different request.")
 
