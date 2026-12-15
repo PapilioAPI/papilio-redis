@@ -39,21 +39,26 @@ class Bound:
         return f"{self._prefix}{id}"
 
     async def exists(self, id: Id, /) -> bool:
-        count = await self._db.exists(self.key(id))
+        key = self.key(id)
+        count = await self._db.exists(key)
         return count == 1
 
     async def delete(self, id: Id, /) -> bool:
-        count = await self._db.delete(self.key(id))
+        key = self.key(id)
+        count = await self._db.delete(key)
         return count == 1
 
     async def expire(self, id: Id, ttl: TTL, /) -> bool:
-        return await self._db.pexpire(self.key(id), ttl)
+        key = self.key(id)
+        return await self._db.pexpire(key, ttl)
 
     async def ttl_ms(self, id: Id, /) -> int:
-        return await self._db.pttl(self.key(id))
+        key = self.key(id)
+        return await self._db.pttl(key)
 
     async def persist(self, id: Id, /) -> bool:
-        return await self._db.persist(self.key(id))
+        key = self.key(id)
+        return await self._db.persist(key)
 
 
 def milliseconds(ttl: TTL, /) -> int:

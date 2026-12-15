@@ -19,11 +19,10 @@ class TimeSeriesQueries(Bound):
         latest: bool = False,
     ) -> list[Series]:
         args = ["LATEST"] if latest else []
-        args.extend(label_options(with_labels, selected_labels))
-        return series(
-            await self._run("TS.MGET", *args, "FILTER", filter, *filters),
-            latest_only=True,
-        )
+        labels = label_options(with_labels, selected_labels)
+        args.extend(labels)
+        reply = await self._run("TS.MGET", *args, "FILTER", filter, *filters)
+        return series(reply, latest_only=True)
 
     async def query_range(
         self,
@@ -57,24 +56,17 @@ class TimeSeriesQueries(Bound):
         ]
         | None = None,
     ) -> list[Series]:
-        args = range_options(
-            count,
-            latest,
-            values,
-            timestamps,
-            aggregate,
-            label_options(with_labels, selected_labels),
-        )
+        labels = label_options(with_labels, selected_labels)
+        args = range_options(count, latest, values, timestamps, aggregate, labels)
         args.extend(("FILTER", filter, *filters))
         if group_by is not None:
             label, reduce = group_by
             args.extend(("GROUPBY", label, "REDUCE", reduce))
-        return series(
-            await self._run(
-                "TS.MREVRANGE" if reverse else "TS.MRANGE", start, end, *args
-            ),
-            latest_only=False,
+        reply = await self._run(
+            "TS.MREVRANGE" if reverse else "TS.MRANGE", start, end, *args
         )
+        return series(reply, latest_only=False)
 
     async def query_keys(self, filter: str, /, *filters: str) -> list[WireValue]:
-        return cast(list[WireValue], await self._run("TS.QUERYINDEX", filter, *filters))
+        reply = await self._run("TS.QUERYINDEX", filter, *filters)
+        return cast(list[WireValue], reply)

@@ -57,17 +57,21 @@ class _PendingRow(TypedDict):
 
 
 def entries(decode: Callable[[Fields], T], rows: object, /) -> list[Entry[T]]:
-    return [
-        Entry(id, decode(fields))
-        for id, fields in cast(list[tuple[WireValue, Fields]], rows)
-    ]
+    result: list[Entry[T]] = []
+    for id, fields in cast(list[tuple[WireValue, Fields]], rows):
+        payload = decode(fields)
+        entry = Entry(id, payload)
+        result.append(entry)
+    return result
 
 
 def streams(decode: Callable[[Fields], T], rows: object, /) -> list[StreamEntries[T]]:
-    return [
-        StreamEntries(key, entries(decode, values))
-        for key, values in cast(dict[WireValue, object], rows).items()
-    ]
+    result: list[StreamEntries[T]] = []
+    for key, values in cast(dict[WireValue, object], rows).items():
+        messages = entries(decode, values)
+        stream = StreamEntries(key, messages)
+        result.append(stream)
+    return result
 
 
 def pending_reply(response: object, /) -> Pending:
@@ -96,4 +100,5 @@ def auto_claim_reply(
     decode: Callable[[Fields], T], response: object, /
 ) -> AutoClaim[T]:
     next_id, rows, deleted = cast(tuple[WireValue, object, list[WireValue]], response)
-    return AutoClaim(next_id, entries(decode, rows), deleted)
+    messages = entries(decode, rows)
+    return AutoClaim(next_id, messages, deleted)

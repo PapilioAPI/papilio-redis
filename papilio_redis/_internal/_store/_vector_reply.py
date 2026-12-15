@@ -12,35 +12,41 @@ class VectorHit(NamedTuple):
 
 
 def attributes(raw: object, /) -> dict[str, object] | None:
-    return (
-        cast(dict[str, object], loads(cast(WireValue, raw)))
-        if raw is not None
-        else None
-    )
+    if raw is None:
+        return None
+    typed_raw = cast(WireValue, raw)
+    data = loads(typed_raw)
+    return cast(dict[str, object], data)
+
+
+def _hit(
+    member: WireValue, score: float | WireValue, value: object = None
+) -> VectorHit:
+    similarity = float(score)
+    metadata = attributes(value)
+    return VectorHit(member, similarity, metadata)
 
 
 def matches(raw: object, /, *, with_attributes: bool) -> list[VectorHit]:
     if isinstance(raw, dict):
         if with_attributes:
             return [
-                VectorHit(member, float(score), attributes(value))
+                _hit(member, score, value)
                 for member, (score, value) in cast(
                     dict[WireValue, tuple[float, object]], raw
                 ).items()
             ]
         return [
-            VectorHit(member, float(score))
+            _hit(member, score)
             for member, score in cast(dict[WireValue, float], raw).items()
         ]
-    values = iter(cast(list[object], raw))
+    typed_raw = cast(list[object], raw)
+    values = iter(typed_raw)
     members = cast(Iterator[WireValue], values)
     scores = cast(Iterator[float | WireValue], values)
     if with_attributes:
         return [
-            VectorHit(member, float(score), attributes(value))
+            _hit(member, score, value)
             for member, score, value in zip(members, scores, values, strict=True)
         ]
-    return [
-        VectorHit(member, float(score))
-        for member, score in zip(members, scores, strict=True)
-    ]
+    return [_hit(member, score) for member, score in zip(members, scores, strict=True)]

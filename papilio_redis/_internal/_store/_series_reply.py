@@ -18,7 +18,8 @@ class Series(NamedTuple):
 
 def sample(raw: object, /) -> Sample:
     stamp, value = cast(tuple[int, Number], raw)
-    return Sample(stamp, float(value))
+    number = float(value)
+    return Sample(stamp, number)
 
 
 def samples(raw: object, /) -> list[Sample]:
@@ -43,4 +44,5 @@ def _series(key: WireValue, labels: object, data: object, latest_only: bool) -> 
         labels,
     )
     values = ([sample(data)] if data else []) if latest_only else samples(data)
-    return Series(key, dict(pairs), values)
+    mapping = dict(pairs)
+    return Series(key, mapping, values)

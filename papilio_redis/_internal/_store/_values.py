@@ -46,7 +46,10 @@ class Values(Bound, Generic[T]):
             self._decode = cast(Callable[[WireValue], T], codec.decode)
 
     def _value(self, result: object, /) -> T | None:
-        return None if result is None else self._decode(cast(WireValue, result))
+        if result is None:
+            return None
+        raw = cast(WireValue, result)
+        return self._decode(raw)
 
     def _values(self, result: object, /) -> list[T]:
         return [self._decode(value) for value in cast(list[WireValue], result)]

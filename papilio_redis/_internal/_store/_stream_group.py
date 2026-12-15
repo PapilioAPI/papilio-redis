@@ -37,16 +37,12 @@ class StreamGroups(Records[T]):
         no_ack: bool = False,
     ) -> list[StreamEntries[T | None]]:
         keys: dict[KeyT, StreamIdT] = {self.key(key): id for key, id in streams.items()}
-        return (
-            streams_reply(
-                self._decode_optional,
-                await self._db.xreadgroup(
-                    group, consumer, keys, count=count, block=block_ms, noack=no_ack
-                ),
-            )
-            if keys
-            else []
+        if not keys:
+            return []
+        reply = await self._db.xreadgroup(
+            group, consumer, keys, count=count, block=block_ms, noack=no_ack
         )
+        return streams_reply(self._decode_optional, reply)
 
     async def create_group(
         self,
@@ -57,15 +53,21 @@ class StreamGroups(Records[T]):
         id: StreamIdT = "$",
         make_stream: bool = False,
     ) -> bool:
+        stream_key = self.key(key)
         return await self._db.xgroup_create(
-            self.key(key), group, id=id, mkstream=make_stream
+            stream_key, group, id=id, mkstream=make_stream
         )
 
     async def destroy_group(self, key: Id, group: WireValue, /) -> bool:
-        return bool(await self._run("XGROUP DESTROY", self.key(key), group))
+        stream_key = self.key(key)
+        reply = await self._run("XGROUP DESTROY", stream_key, group)
+        return bool(reply)
 
     async def ack(self, key: Id, group: WireValue, /, *ids: StreamIdT) -> int:
-        return await self._db.xack(self.key(key), group, *ids) if ids else 0
+        if not ids:
+            return 0
+        stream_key = self.key(key)
+        return await self._db.xack(stream_key, group, *ids)
 
     async def ack_delete(
         self,
@@ -76,19 +78,17 @@ class StreamGroups(Records[T]):
         policy: Literal["KEEPREF", "DELREF", "ACKED"] = "KEEPREF",
     ) -> list[int]:
         """Run native XACKDEL (Redis 8.2+, Valkey 9.2+)."""
-        return (
-            cast(
-                list[int],
-                await self._run(
-                    "XACKDEL", self.key(key), group, policy, "IDS", len(ids), *ids
-                ),
-            )
-            if ids
-            else []
-        )
+        if not ids:
+            return []
+        stream_key = self.key(key)
+        size = len(ids)
+        reply = await self._run("XACKDEL", stream_key, group, policy, "IDS", size, *ids)
+        return cast(list[int], reply)
 
     async def pending(self, key: Id, group: WireValue, /) -> Pending:
-        return pending_reply(await self._run("XPENDING", self.key(key), group))
+        stream_key = self.key(key)
+        reply = await self._run("XPENDING", stream_key, group)
+        return pending_reply(reply)
 
     async def pending_entries(
         self,
@@ -109,7 +109,8 @@ class StreamGroups(Records[T]):
         args.extend((start, end, count))
         if consumer is not None:
             args.append(consumer)
-        rows = await receive(self._native_command("XPENDING", *args, parse_detail=True))
+        command = self._native_command("XPENDING", *args, parse_detail=True)
+        rows = await receive(command)
         return pending_entries_reply(rows)
 
     async def claim(
@@ -121,16 +122,11 @@ class StreamGroups(Records[T]):
         /,
         *ids: StreamIdT,
     ) -> list[Entry[T]]:
-        return (
-            entries(
-                self._decode,
-                await self._run(
-                    "XCLAIM", self.key(key), group, consumer, idle_ms, *ids
-                ),
-            )
-            if ids
-            else []
-        )
+        if not ids:
+            return []
+        stream_key = self.key(key)
+        reply = await self._run("XCLAIM", stream_key, group, consumer, idle_ms, *ids)
+        return entries(self._decode, reply)
 
     async def auto_claim(
         self,
@@ -144,9 +140,8 @@ class StreamGroups(Records[T]):
         count: int | None = None,
     ) -> AutoClaim[T]:
         options = ("COUNT", count) if count is not None else ()
-        return auto_claim_reply(
-            self._decode,
-            await self._run(
-                "XAUTOCLAIM", self.key(key), group, consumer, idle_ms, start, *options
-            ),
+        stream_key = self.key(key)
+        reply = await self._run(
+            "XAUTOCLAIM", stream_key, group, consumer, idle_ms, start, *options
         )
+        return auto_claim_reply(self._decode, reply)

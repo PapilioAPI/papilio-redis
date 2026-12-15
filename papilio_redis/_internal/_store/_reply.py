@@ -8,8 +8,11 @@ def wire_map(response: object, /) -> Mapping[WireValue, object]:
     """Accept an RESP3 map or the RESP2 alternating field/value array."""
     if isinstance(response, dict):
         return cast(dict[WireValue, object], response)
-    tokens = iter(cast(list[object], response))
-    return dict(zip(cast(Iterator[WireValue], tokens), tokens, strict=True))
+    typed_response = cast(list[object], response)
+    tokens = iter(typed_response)
+    keys = cast(Iterator[WireValue], tokens)
+    pairs = zip(keys, tokens, strict=True)
+    return dict(pairs)
 
 
 def text(value: WireValue, /) -> str:
@@ -17,9 +20,12 @@ def text(value: WireValue, /) -> str:
 
 
 def info(response: object, /) -> dict[str, int | float]:
-    return {
-        text(key): value
-        if isinstance(value, (int, float))
-        else float(cast(WireValue, value))
-        for key, value in wire_map(response).items()
-    }
+    result: dict[str, int | float] = {}
+    for key, value in wire_map(response).items():
+        name = text(key)
+        if isinstance(value, (int, float)):
+            result[name] = value
+        else:
+            raw = cast(WireValue, value)
+            result[name] = float(raw)
+    return result

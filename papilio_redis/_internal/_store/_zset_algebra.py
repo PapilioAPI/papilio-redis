@@ -21,10 +21,13 @@ class SortedSetAlgebra(Values[T]):
     """Sorted-set combinations and their scored result decoding."""
 
     def _scored(self, result: object, /) -> list[Scored[T]]:
-        return [
-            Scored(self._decode(member), float(score))
-            for member, score in cast(list[tuple[WireValue, Score]], result)
-        ]
+        items: list[Scored[T]] = []
+        for member, score in cast(list[tuple[WireValue, Score]], result):
+            decoded = self._decode(member)
+            weight = float(score)
+            item = Scored(decoded, weight)
+            items.append(item)
+        return items
 
     async def combine(
         self,
@@ -36,7 +39,8 @@ class SortedSetAlgebra(Values[T]):
         aggregate: Aggregate | None = None,
     ) -> list[T]:
         cmd, args = self._combine(operation, source, others, weights, aggregate)
-        return self._values(await self._run(cmd, *args))
+        reply = await self._run(cmd, *args)
+        return self._values(reply)
 
     async def combine_with_scores(
         self,
@@ -48,11 +52,9 @@ class SortedSetAlgebra(Values[T]):
         aggregate: Aggregate | None = None,
     ) -> list[Scored[T]]:
         cmd, args = self._combine(operation, source, others, weights, aggregate)
-        return self._scored(
-            await receive(
-                self._native_command(cmd, *args, "WITHSCORES", withscores=True)
-            )
-        )
+        command = self._native_command(cmd, *args, "WITHSCORES", withscores=True)
+        reply = await receive(command)
+        return self._scored(reply)
 
     async def combine_to(
         self,
@@ -65,7 +67,8 @@ class SortedSetAlgebra(Values[T]):
         aggregate: Aggregate | None = None,
     ) -> int:
         cmd, args = self._combine(operation, source, others, weights, aggregate)
-        return await self._int(f"{cmd}STORE", self.key(destination), *args)
+        destination_key = self.key(destination)
+        return await self._int(f"{cmd}STORE", destination_key, *args)
 
     def _combine(
         self,

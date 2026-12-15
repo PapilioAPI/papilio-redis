@@ -16,44 +16,31 @@ class HashFieldExpiry(Records[T]):
         condition: Literal["NX", "XX", "GT", "LT"] | None = None,
     ) -> list[int]:
         args = (condition,) if condition else ()
-        return (
-            cast(
-                list[int],
-                await self._run(
-                    "HPEXPIRE",
-                    self.key(id),
-                    milliseconds(ttl),
-                    *args,
-                    "FIELDS",
-                    len(fields),
-                    *fields,
-                ),
-            )
-            if fields
-            else []
+        if not fields:
+            return []
+        key = self.key(id)
+        duration_ms = milliseconds(ttl)
+        size = len(fields)
+        reply = await self._run(
+            "HPEXPIRE", key, duration_ms, *args, "FIELDS", size, *fields
         )
+        return cast(list[int], reply)
 
     async def field_ttls(self, id: Id, /, *fields: WireValue) -> list[int]:
-        return (
-            cast(
-                list[int],
-                await self._run("HPTTL", self.key(id), "FIELDS", len(fields), *fields),
-            )
-            if fields
-            else []
-        )
+        if not fields:
+            return []
+        key = self.key(id)
+        size = len(fields)
+        reply = await self._run("HPTTL", key, "FIELDS", size, *fields)
+        return cast(list[int], reply)
 
     async def persist_fields(self, id: Id, /, *fields: WireValue) -> list[int]:
-        return (
-            cast(
-                list[int],
-                await self._run(
-                    "HPERSIST", self.key(id), "FIELDS", len(fields), *fields
-                ),
-            )
-            if fields
-            else []
-        )
+        if not fields:
+            return []
+        key = self.key(id)
+        size = len(fields)
+        reply = await self._run("HPERSIST", key, "FIELDS", size, *fields)
+        return cast(list[int], reply)
 
     async def write_fields_with_expiry(
         self,
@@ -68,15 +55,17 @@ class HashFieldExpiry(Records[T]):
         if not data:
             raise ValueError("A write requires at least one stored field.")
         args = (condition,) if condition else ()
-        return bool(
-            await self._run(
-                "HSETEX",
-                self.key(id),
-                *args,
-                "PX",
-                milliseconds(ttl),
-                "FIELDS",
-                len(data),
-                *(token for item in data.items() for token in item),
-            )
+        key = self.key(id)
+        duration_ms = milliseconds(ttl)
+        size = len(data)
+        reply = await self._run(
+            "HSETEX",
+            key,
+            *args,
+            "PX",
+            duration_ms,
+            "FIELDS",
+            size,
+            *(token for item in data.items() for token in item),
         )
+        return bool(reply)

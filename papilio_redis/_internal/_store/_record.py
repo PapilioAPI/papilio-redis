@@ -50,9 +50,12 @@ def _encoder(kind: type[object], name: str) -> Callable[[object], EncodableT]:
         if type(value) is not kind:
             raise ValueError(f"Expected {kind.__name__} for field {name!r}.")
         if kind is bool:
-            return int(cast(bool, value))
-        if kind is float and not isfinite(cast(float, value)):
-            raise ValueError(f"Expected a finite number for field {name!r}.")
+            typed_value = cast(bool, value)
+            return int(typed_value)
+        if kind is float:
+            number = cast(float, value)
+            if not isfinite(number):
+                raise ValueError(f"Expected a finite number for field {name!r}.")
         return cast(EncodableT, value)
 
     return encode
@@ -97,21 +100,15 @@ class Record(Generic[M]):
                     f"Unsupported Redis hash field {field.name!r} ({hint!r})."
                 )
             key = field.name if text else field.name.encode(encoding, errors)
-            read = cast(Callable[[object], object], attrgetter(field.name))
+            getter = attrgetter(field.name)
+            read = cast(Callable[[object], object], getter)
             required = field.default is MISSING and field.default_factory is MISSING
-            encoder = _encoder(cast(type[object], kind), field.name)
-            compiled.append(
-                _Field(
-                    field.name,
-                    key,
-                    read,
-                    encoder,
-                    decode,
-                    cast(type[object], kind),
-                    required,
-                    nullable,
-                )
+            typed_kind = cast(type[object], kind)
+            encoder = _encoder(typed_kind, field.name)
+            compiled_field = _Field(
+                field.name, key, read, encoder, decode, typed_kind, required, nullable
             )
+            compiled.append(compiled_field)
         if not compiled:
             raise ValueError("A Redis record must have at least one stored field.")
         self._construct = cast(Callable[..., M], model)
