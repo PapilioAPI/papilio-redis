@@ -12,18 +12,26 @@ class LargeObject(Bound):
         super().__init__(db, ns=ns)
 
     async def get(self, id: Id, /) -> bytes | None:
-        return cast(bytes | None, await self._run("BLOB.TCP_GET", self.key(id)))
+        key = self.key(id)
+        reply = await self._run("BLOB.TCP_GET", key)
+        return cast(bytes | None, reply)
 
     async def write(self, id: Id, value: bytes, /) -> bool:
-        return bool(await self._run("BLOB.TCP_SET", self.key(id), value))
+        key = self.key(id)
+        reply = await self._run("BLOB.TCP_SET", key, value)
+        return bool(reply)
 
     async def length(self, id: Id, /) -> int | None:
-        return cast(int | None, await self._run("BLOB.INFO", self.key(id), "LEN"))
+        key = self.key(id)
+        reply = await self._run("BLOB.INFO", key, "LEN")
+        return cast(int | None, reply)
 
     async def checksum(self, id: Id, /) -> int | None:
-        return cast(int | None, await self._run("BLOB.INFO", self.key(id), "CRC"))
+        key = self.key(id)
+        reply = await self._run("BLOB.INFO", key, "CRC")
+        return cast(int | None, reply)
 
     async def tier(self, id: Id, /) -> WireValue | None:
-        return cast(
-            WireValue | None, await self._run("BLOB.INFO", self.key(id), "TIER")
-        )
+        key = self.key(id)
+        reply = await self._run("BLOB.INFO", key, "TIER")
+        return cast(WireValue | None, reply)

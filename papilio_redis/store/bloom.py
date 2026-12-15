@@ -24,19 +24,21 @@ class Bloom(Bound):
             args.extend(("EXPANSION", expansion))
         if non_scaling:
             args.append("NONSCALING")
-        return bool(
-            await self._run("BF.RESERVE", self.key(id), error_rate, capacity, *args)
-        )
+        key = self.key(id)
+        reply = await self._run("BF.RESERVE", key, error_rate, capacity, *args)
+        return bool(reply)
 
     async def add(self, id: Id, member: WireValue, /) -> bool:
-        return bool(await self._run("BF.ADD", self.key(id), member))
+        key = self.key(id)
+        reply = await self._run("BF.ADD", key, member)
+        return bool(reply)
 
     async def add_many(self, id: Id, /, *members: WireValue) -> list[bool]:
-        return (
-            self._flags(await self._run("BF.MADD", self.key(id), *members))
-            if members
-            else []
-        )
+        if not members:
+            return []
+        key = self.key(id)
+        reply = await self._run("BF.MADD", key, *members)
+        return self._flags(reply)
 
     async def insert(
         self,
@@ -63,22 +65,26 @@ class Bloom(Bound):
             args.append("NOCREATE")
         if non_scaling:
             args.append("NONSCALING")
-        return self._flags(
-            await self._run("BF.INSERT", self.key(id), *args, "ITEMS", *members)
-        )
+        key = self.key(id)
+        reply = await self._run("BF.INSERT", key, *args, "ITEMS", *members)
+        return self._flags(reply)
 
     async def contains(self, id: Id, member: WireValue, /) -> bool:
-        return bool(await self._run("BF.EXISTS", self.key(id), member))
+        key = self.key(id)
+        reply = await self._run("BF.EXISTS", key, member)
+        return bool(reply)
 
     async def contains_many(self, id: Id, /, *members: WireValue) -> list[bool]:
-        return (
-            self._flags(await self._run("BF.MEXISTS", self.key(id), *members))
-            if members
-            else []
-        )
+        if not members:
+            return []
+        key = self.key(id)
+        reply = await self._run("BF.MEXISTS", key, *members)
+        return self._flags(reply)
 
     async def info(self, id: Id, /) -> dict[str, int | float]:
-        return info(await self._run("BF.INFO", self.key(id)))
+        key = self.key(id)
+        reply = await self._run("BF.INFO", key)
+        return info(reply)
 
     @staticmethod
     def _flags(response: object, /) -> list[bool]:

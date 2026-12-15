@@ -25,54 +25,48 @@ class TopK(Bound):
         depth: int = 7,
         decay: float = 0.9,
     ) -> bool:
-        return bool(
-            await self._run("TOPK.RESERVE", self.key(id), k, width, depth, decay)
-        )
+        key = self.key(id)
+        reply = await self._run("TOPK.RESERVE", key, k, width, depth, decay)
+        return bool(reply)
 
     async def add(self, id: Id, /, *members: WireValue) -> list[WireValue | None]:
-        return (
-            cast(
-                list[WireValue | None],
-                await self._run("TOPK.ADD", self.key(id), *members),
-            )
-            if members
-            else []
-        )
+        if not members:
+            return []
+        key = self.key(id)
+        reply = await self._run("TOPK.ADD", key, *members)
+        return cast(list[WireValue | None], reply)
 
     async def incr(
         self, id: Id, counts: Mapping[MemberId, int], /
     ) -> list[WireValue | None]:
         args = (token for item in counts.items() for token in item)
-        return (
-            cast(
-                list[WireValue | None],
-                await self._run("TOPK.INCRBY", self.key(id), *args),
-            )
-            if counts
-            else []
-        )
+        if not counts:
+            return []
+        key = self.key(id)
+        reply = await self._run("TOPK.INCRBY", key, *args)
+        return cast(list[WireValue | None], reply)
 
     async def query(self, id: Id, /, *members: WireValue) -> list[bool]:
-        return (
-            [
-                bool(v)
-                for v in cast(
-                    list[int], await self._run("TOPK.QUERY", self.key(id), *members)
-                )
-            ]
-            if members
-            else []
-        )
+        if not members:
+            return []
+        key = self.key(id)
+        reply = await self._run("TOPK.QUERY", key, *members)
+        results = cast(list[int], reply)
+        return [bool(value) for value in results]
 
     async def members(self, id: Id, /) -> list[WireValue]:
-        return cast(list[WireValue], await self._run("TOPK.LIST", self.key(id)))
+        key = self.key(id)
+        reply = await self._run("TOPK.LIST", key)
+        return cast(list[WireValue], reply)
 
     async def counts(self, id: Id, /) -> list[Frequency]:
-        raw = await self._run("TOPK.LIST", self.key(id), "WITHCOUNT")
-        return [
-            Frequency(member, cast(int, count))
-            for member, count in wire_map(raw).items()
-        ]
+        key = self.key(id)
+        raw = await self._run("TOPK.LIST", key, "WITHCOUNT")
+        counts = wire_map(raw)
+        frequencies = cast(Mapping[WireValue, int], counts)
+        return [Frequency(member, count) for member, count in frequencies.items()]
 
     async def info(self, id: Id, /) -> dict[str, int | float]:
-        return info(await self._run("TOPK.INFO", self.key(id)))
+        key = self.key(id)
+        reply = await self._run("TOPK.INFO", key)
+        return info(reply)

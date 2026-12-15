@@ -10,10 +10,14 @@ class Bitmap(Bound):
     """Native bit offsets in a Redis string."""
 
     async def get(self, id: Id, offset: int, /) -> Bit:
-        return cast(Bit, await self._db.getbit(self.key(id), offset))
+        key = self.key(id)
+        reply = await self._db.getbit(key, offset)
+        return cast(Bit, reply)
 
     async def write(self, id: Id, offset: int, bit: Bit, /) -> Bit:
-        return cast(Bit, await self._db.setbit(self.key(id), offset, bit))
+        key = self.key(id)
+        reply = await self._db.setbit(key, offset, bit)
+        return cast(Bit, reply)
 
     async def count(
         self,
@@ -24,7 +28,8 @@ class Bitmap(Bound):
         *,
         unit: Unit | None = None,
     ) -> int:
-        return await self._db.bitcount(self.key(id), start, end, mode=unit)
+        key = self.key(id)
+        return await self._db.bitcount(key, start, end, mode=unit)
 
     async def position(
         self,
@@ -57,10 +62,12 @@ class Bitmap(Bound):
         *others: Id,
         operation: Literal["AND", "OR", "XOR", "NOT", "DIFF", "DIFF1", "ANDOR", "ONE"],
     ) -> int:
+        destination_key = self.key(destination)
+        source_key = self.key(source)
         return await self._int(
             "BITOP",
             operation,
-            self.key(destination),
-            self.key(source),
+            destination_key,
+            source_key,
             *(self.key(k) for k in others),
         )

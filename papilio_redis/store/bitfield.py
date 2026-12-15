@@ -38,22 +38,23 @@ class BitField(Bound):
     """Operate on packed integers without reading a whole string."""
 
     async def get(self, id: Id, encoding: str, offset: Offset, /) -> int:
-        return await self._db.bitfield_get(self.key(id), encoding, offset)
+        key = self.key(id)
+        return await self._db.bitfield_get(key, encoding, offset)
 
     async def read(self, id: Id, /, *operations: BitGet) -> list[int]:
         args = (token for op in operations for token in ("GET", *op))
-        return (
-            cast(list[int], await self._run("BITFIELD_RO", self.key(id), *args))
-            if operations
-            else []
-        )
+        if not operations:
+            return []
+        key = self.key(id)
+        reply = await self._run("BITFIELD_RO", key, *args)
+        return cast(list[int], reply)
 
     async def apply(
         self, id: Id, /, *operations: BitGet | BitSet | BitIncr | Overflow
     ) -> list[int | None]:
         args = (token for op in operations for token in (op.command, *op))
-        return (
-            cast(list[int | None], await self._run("BITFIELD", self.key(id), *args))
-            if operations
-            else []
-        )
+        if not operations:
+            return []
+        key = self.key(id)
+        reply = await self._run("BITFIELD", key, *args)
+        return cast(list[int | None], reply)

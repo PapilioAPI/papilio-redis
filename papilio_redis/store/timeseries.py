@@ -31,7 +31,9 @@ class TimeSeries(TimeSeriesQueries):
         args = configuration(retention_ms, duplicate, labels, chunk_size)
         if encoding is not None:
             args.extend(("ENCODING", encoding))
-        return bool(await self._run("TS.CREATE", self.key(id), *args))
+        key = self.key(id)
+        reply = await self._run("TS.CREATE", key, *args)
+        return bool(reply)
 
     async def alter(
         self,
@@ -43,13 +45,11 @@ class TimeSeries(TimeSeriesQueries):
         labels: Mapping[str, str] | None = None,
         chunk_size: int | None = None,
     ) -> bool:
-        return bool(
-            await self._run(
-                "TS.ALTER",
-                self.key(id),
-                *configuration(retention_ms, duplicate, labels, chunk_size),
-            )
+        key = self.key(id)
+        reply = await self._run(
+            "TS.ALTER", key, *configuration(retention_ms, duplicate, labels, chunk_size)
         )
+        return bool(reply)
 
     async def add(
         self,
@@ -61,7 +61,8 @@ class TimeSeries(TimeSeriesQueries):
         on_duplicate: Duplicate | None = None,
     ) -> int:
         options = ("ON_DUPLICATE", on_duplicate) if on_duplicate else ()
-        return await self._int("TS.ADD", self.key(id), timestamp_ms, value, *options)
+        key = self.key(id)
+        return await self._int("TS.ADD", key, timestamp_ms, value, *options)
 
     async def add_many(self, id: Id, /, *values: Sample) -> list[int | ResponseError]:
         return await self.add_to_many((id, item) for item in values)
@@ -73,14 +74,14 @@ class TimeSeries(TimeSeriesQueries):
     ) -> list[int | ResponseError]:
         """Keep native per-sample errors in order with successful timestamps."""
         args = [token for id, item in values for token in (self.key(id), *item)]
-        return (
-            cast(list[int | ResponseError], await self._run("TS.MADD", *args))
-            if args
-            else []
-        )
+        if not args:
+            return []
+        reply = await self._run("TS.MADD", *args)
+        return cast(list[int | ResponseError], reply)
 
     async def get(self, id: Id, /, *, latest: bool = False) -> Sample | None:
-        raw = await self._run("TS.GET", self.key(id), *(("LATEST",) if latest else ()))
+        key = self.key(id)
+        raw = await self._run("TS.GET", key, *(("LATEST",) if latest else ()))
         return sample(raw) if raw else None
 
     async def range(
@@ -98,15 +99,11 @@ class TimeSeries(TimeSeriesQueries):
         aggregate: Aggregation | None = None,
     ) -> list[Sample]:
         args = range_options(count, latest, values, timestamps, aggregate)
-        return samples(
-            await self._run(
-                "TS.REVRANGE" if reverse else "TS.RANGE",
-                self.key(id),
-                start,
-                end,
-                *args,
-            )
+        key = self.key(id)
+        reply = await self._run(
+            "TS.REVRANGE" if reverse else "TS.RANGE", key, start, end, *args
         )
+        return samples(reply)
 
     async def create_rule(
         self,
@@ -119,22 +116,25 @@ class TimeSeries(TimeSeriesQueries):
         align_ms: int | None = None,
     ) -> bool:
         args = (align_ms,) if align_ms is not None else ()
-        return bool(
-            await self._run(
-                "TS.CREATERULE",
-                self.key(source),
-                self.key(destination),
-                "AGGREGATION",
-                function,
-                bucket_ms,
-                *args,
-            )
+        source_key = self.key(source)
+        destination_key = self.key(destination)
+        reply = await self._run(
+            "TS.CREATERULE",
+            source_key,
+            destination_key,
+            "AGGREGATION",
+            function,
+            bucket_ms,
+            *args,
         )
+        return bool(reply)
 
     async def delete_rule(self, source: Id, destination: Id, /) -> bool:
-        return bool(
-            await self._run("TS.DELETERULE", self.key(source), self.key(destination))
-        )
+        source_key = self.key(source)
+        destination_key = self.key(destination)
+        reply = await self._run("TS.DELETERULE", source_key, destination_key)
+        return bool(reply)
 
     async def delete_range(self, id: Id, start_ms: int, end_ms: int, /) -> int:
-        return await self._int("TS.DEL", self.key(id), start_ms, end_ms)
+        key = self.key(id)
+        return await self._int("TS.DEL", key, start_ms, end_ms)

@@ -5,12 +5,19 @@ class HyperLogLog(Bound):
     """Approximate cardinality, without exact membership."""
 
     async def add(self, id: Id, /, *members: WireValue) -> bool:
-        return bool(await self._db.pfadd(self.key(id), *members)) if members else False
+        if not members:
+            return False
+        key = self.key(id)
+        reply = await self._db.pfadd(key, *members)
+        return bool(reply)
 
     async def estimate(self, id: Id, /, *others: Id) -> int:
-        return await self._db.pfcount(self.key(id), *(self.key(k) for k in others))
+        key = self.key(id)
+        return await self._db.pfcount(key, *(self.key(k) for k in others))
 
     async def merge_to(self, destination: Id, source: Id, /, *others: Id) -> bool:
+        destination_key = self.key(destination)
+        source_key = self.key(source)
         return await self._db.pfmerge(
-            self.key(destination), self.key(source), *(self.key(k) for k in others)
+            destination_key, source_key, *(self.key(k) for k in others)
         )

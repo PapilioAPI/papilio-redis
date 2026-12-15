@@ -11,27 +11,31 @@ class CMS(Bound):
     """Count-min sketch for approximate frequencies."""
 
     async def create(self, id: Id, width: int, depth: int, /) -> bool:
-        return bool(await self._run("CMS.INITBYDIM", self.key(id), width, depth))
+        key = self.key(id)
+        reply = await self._run("CMS.INITBYDIM", key, width, depth)
+        return bool(reply)
 
     async def create_by_probability(
         self, id: Id, error: float, probability: float, /
     ) -> bool:
-        return bool(await self._run("CMS.INITBYPROB", self.key(id), error, probability))
+        key = self.key(id)
+        reply = await self._run("CMS.INITBYPROB", key, error, probability)
+        return bool(reply)
 
     async def incr(self, id: Id, values: Mapping[MemberId, int], /) -> list[int]:
         args = (token for item in values.items() for token in item)
-        return (
-            cast(list[int], await self._run("CMS.INCRBY", self.key(id), *args))
-            if values
-            else []
-        )
+        if not values:
+            return []
+        key = self.key(id)
+        reply = await self._run("CMS.INCRBY", key, *args)
+        return cast(list[int], reply)
 
     async def query(self, id: Id, /, *members: WireValue) -> list[int]:
-        return (
-            cast(list[int], await self._run("CMS.QUERY", self.key(id), *members))
-            if members
-            else []
-        )
+        if not members:
+            return []
+        key = self.key(id)
+        reply = await self._run("CMS.QUERY", key, *members)
+        return cast(list[int], reply)
 
     async def merge_to(
         self,
@@ -51,7 +55,10 @@ class CMS(Bound):
             if len(weights) != 1 + len(others):
                 raise ValueError("Provide one weight per source.")
             args.extend(("WEIGHTS", *weights))
-        return bool(await self._run("CMS.MERGE", *args))
+        reply = await self._run("CMS.MERGE", *args)
+        return bool(reply)
 
     async def info(self, id: Id, /) -> dict[str, int | float]:
-        return info(await self._run("CMS.INFO", self.key(id)))
+        key = self.key(id)
+        reply = await self._run("CMS.INFO", key)
+        return info(reply)

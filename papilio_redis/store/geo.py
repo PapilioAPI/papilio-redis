@@ -45,40 +45,38 @@ class Geo(Values[T]):
         xx: bool = False,
         changed: bool = False,
     ) -> int:
+        key = self.key(id)
+        encoded_member = self._encode(member)
         return await self._db.geoadd(
-            self.key(id), *point, self._encode(member), nx=nx, xx=xx, ch=changed
+            key, *point, encoded_member, nx=nx, xx=xx, ch=changed
         )
 
     async def positions(self, id: Id, /, *members: T) -> list[GeoPoint | None]:
         if not members:
             return []
-        rows = cast(
-            list[tuple[float, float] | None],
-            await self._run(
-                "GEOPOS", self.key(id), *(self._encode(m) for m in members)
-            ),
-        )
+        key = self.key(id)
+        reply = await self._run("GEOPOS", key, *(self._encode(m) for m in members))
+        rows = cast(list[tuple[float, float] | None], reply)
         return [GeoPoint(*row) if row is not None else None for row in rows]
 
     async def distance(
         self, id: Id, first: T, second: T, /, *, unit: Unit = "m"
     ) -> float | None:
-        value = await self._run(
-            "GEODIST", self.key(id), self._encode(first), self._encode(second), unit
-        )
-        return None if value is None else float(cast(float | WireValue, value))
+        key = self.key(id)
+        encoded_first = self._encode(first)
+        encoded_second = self._encode(second)
+        value = await self._run("GEODIST", key, encoded_first, encoded_second, unit)
+        if value is None:
+            return None
+        distance = cast(float | WireValue, value)
+        return float(distance)
 
     async def hashes(self, id: Id, /, *members: T) -> list[WireValue | None]:
-        return (
-            cast(
-                list[WireValue | None],
-                await self._run(
-                    "GEOHASH", self.key(id), *(self._encode(m) for m in members)
-                ),
-            )
-            if members
-            else []
-        )
+        if not members:
+            return []
+        key = self.key(id)
+        reply = await self._run("GEOHASH", key, *(self._encode(m) for m in members))
+        return cast(list[WireValue | None], reply)
 
     def _area(
         self,
@@ -124,30 +122,31 @@ class Geo(Values[T]):
         with_point: bool = False,
     ) -> list[GeoHit[T]]:
         args = self._area(center, area, unit, sort, count, any_match)
-        if not with_distance and not with_point:
-            return [
-                GeoHit(m)
-                for m in self._values(await self._run("GEOSEARCH", self.key(id), *args))
-            ]
         if with_distance:
             args.append("WITHDIST")
         if with_point:
             args.append("WITHCOORD")
-        rows = cast(
-            list[list[object]], await self._run("GEOSEARCH", self.key(id), *args)
-        )
+        key = self.key(id)
+        reply = await self._run("GEOSEARCH", key, *args)
+        if not with_distance and not with_point:
+            return [GeoHit(member) for member in self._values(reply)]
+        rows = cast(list[list[object]], reply)
         result: list[GeoHit[T]] = []
         for member, *extra in rows:
-            distance = (
-                float(cast(float | WireValue, extra[0])) if with_distance else None
-            )
+            distance = None
+            if with_distance:
+                raw_distance = cast(float | WireValue, extra[0])
+                distance = float(raw_distance)
             point = None
             if with_point:
                 lon, lat = cast(list[float | WireValue], extra[-1])
-                point = GeoPoint(float(lon), float(lat))
-            result.append(
-                GeoHit(self._decode(cast(WireValue, member)), distance, point)
-            )
+                longitude = float(lon)
+                latitude = float(lat)
+                point = GeoPoint(longitude, latitude)
+            raw = cast(WireValue, member)
+            decoded = self._decode(raw)
+            hit = GeoHit(decoded, distance, point)
+            result.append(hit)
         return result
 
     async def search_to(
@@ -167,6 +166,6 @@ class Geo(Values[T]):
         args = self._area(center, area, unit, sort, count, any_match)
         if store_distance:
             args.append("STOREDIST")
-        return await self._int(
-            "GEOSEARCHSTORE", self.key(destination), self.key(source), *args
-        )
+        destination_key = self.key(destination)
+        source_key = self.key(source)
+        return await self._int("GEOSEARCHSTORE", destination_key, source_key, *args)

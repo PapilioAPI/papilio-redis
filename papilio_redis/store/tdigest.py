@@ -13,13 +13,21 @@ class TDigest(Bound):
 
     async def create(self, id: Id, /, *, compression: int | None = None) -> bool:
         args = ("COMPRESSION", compression) if compression is not None else ()
-        return bool(await self._run("TDIGEST.CREATE", self.key(id), *args))
+        key = self.key(id)
+        reply = await self._run("TDIGEST.CREATE", key, *args)
+        return bool(reply)
 
     async def reset(self, id: Id, /) -> bool:
-        return bool(await self._run("TDIGEST.RESET", self.key(id)))
+        key = self.key(id)
+        reply = await self._run("TDIGEST.RESET", key)
+        return bool(reply)
 
     async def add(self, id: Id, /, *values: float) -> bool:
-        return not values or bool(await self._run("TDIGEST.ADD", self.key(id), *values))
+        if not values:
+            return True
+        key = self.key(id)
+        reply = await self._run("TDIGEST.ADD", key, *values)
+        return bool(reply)
 
     async def quantile(self, id: Id, /, *quantiles: float) -> list[float]:
         return await self._floats("TDIGEST.QUANTILE", id, quantiles)
@@ -29,11 +37,11 @@ class TDigest(Bound):
 
     async def rank(self, id: Id, /, *values: float, reverse: bool = False) -> list[int]:
         command = "TDIGEST.REVRANK" if reverse else "TDIGEST.RANK"
-        return (
-            cast(list[int], await self._run(command, self.key(id), *values))
-            if values
-            else []
-        )
+        if not values:
+            return []
+        key = self.key(id)
+        reply = await self._run(command, key, *values)
+        return cast(list[int], reply)
 
     async def by_rank(
         self, id: Id, /, *ranks: int, reverse: bool = False
@@ -42,17 +50,22 @@ class TDigest(Bound):
         return await self._floats(command, id, ranks)
 
     async def min(self, id: Id, /) -> float:
-        return float(cast(Number, await self._run("TDIGEST.MIN", self.key(id))))
+        key = self.key(id)
+        reply = await self._run("TDIGEST.MIN", key)
+        typed_value = cast(Number, reply)
+        return float(typed_value)
 
     async def max(self, id: Id, /) -> float:
-        return float(cast(Number, await self._run("TDIGEST.MAX", self.key(id))))
+        key = self.key(id)
+        reply = await self._run("TDIGEST.MAX", key)
+        typed_value = cast(Number, reply)
+        return float(typed_value)
 
     async def trimmed_mean(self, id: Id, low: float, high: float, /) -> float:
-        return float(
-            cast(
-                Number, await self._run("TDIGEST.TRIMMED_MEAN", self.key(id), low, high)
-            )
-        )
+        key = self.key(id)
+        reply = await self._run("TDIGEST.TRIMMED_MEAN", key, low, high)
+        typed_value = cast(Number, reply)
+        return float(typed_value)
 
     async def merge_to(
         self,
@@ -73,21 +86,20 @@ class TDigest(Bound):
             args.extend(("COMPRESSION", compression))
         if override:
             args.append("OVERRIDE")
-        return bool(await self._run("TDIGEST.MERGE", *args))
+        reply = await self._run("TDIGEST.MERGE", *args)
+        return bool(reply)
 
     async def info(self, id: Id, /) -> dict[str, int | float]:
-        return info(await self._run("TDIGEST.INFO", self.key(id)))
+        key = self.key(id)
+        reply = await self._run("TDIGEST.INFO", key)
+        return info(reply)
 
     async def _floats(
         self, command: str, id: Id, values: tuple[float, ...], /
     ) -> list[float]:
-        return (
-            [
-                float(v)
-                for v in cast(
-                    list[Number], await self._run(command, self.key(id), *values)
-                )
-            ]
-            if values
-            else []
-        )
+        if not values:
+            return []
+        key = self.key(id)
+        reply = await self._run(command, key, *values)
+        results = cast(list[Number], reply)
+        return [float(value) for value in results]

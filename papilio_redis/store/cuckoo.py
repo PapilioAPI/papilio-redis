@@ -27,12 +27,14 @@ class Cuckoo(Bound):
         ):
             if value is not None:
                 args.extend((option, value))
-        return bool(await self._run("CF.RESERVE", self.key(id), capacity, *args))
+        key = self.key(id)
+        reply = await self._run("CF.RESERVE", key, capacity, *args)
+        return bool(reply)
 
     async def add(self, id: Id, member: WireValue, /, *, nx: bool = False) -> bool:
-        return bool(
-            await self._run("CF.ADDNX" if nx else "CF.ADD", self.key(id), member)
-        )
+        key = self.key(id)
+        reply = await self._run("CF.ADDNX" if nx else "CF.ADD", key, member)
+        return bool(reply)
 
     async def insert(
         self,
@@ -50,38 +52,36 @@ class Cuckoo(Bound):
             options.extend(("CAPACITY", capacity))
         if no_create:
             options.append("NOCREATE")
-        return cast(
-            list[int],
-            await self._run(
-                "CF.INSERTNX" if nx else "CF.INSERT",
-                self.key(id),
-                *options,
-                "ITEMS",
-                *members,
-            ),
+        key = self.key(id)
+        reply = await self._run(
+            "CF.INSERTNX" if nx else "CF.INSERT", key, *options, "ITEMS", *members
         )
+        return cast(list[int], reply)
 
     async def contains(self, id: Id, member: WireValue, /) -> bool:
-        return bool(await self._run("CF.EXISTS", self.key(id), member))
+        key = self.key(id)
+        reply = await self._run("CF.EXISTS", key, member)
+        return bool(reply)
 
     async def contains_many(self, id: Id, /, *members: WireValue) -> list[bool]:
-        return (
-            [
-                bool(v)
-                for v in cast(
-                    list[int], await self._run("CF.MEXISTS", self.key(id), *members)
-                )
-            ]
-            if members
-            else []
-        )
+        if not members:
+            return []
+        key = self.key(id)
+        reply = await self._run("CF.MEXISTS", key, *members)
+        results = cast(list[int], reply)
+        return [bool(value) for value in results]
 
     async def count(self, id: Id, member: WireValue, /) -> int:
-        return await self._int("CF.COUNT", self.key(id), member)
+        key = self.key(id)
+        return await self._int("CF.COUNT", key, member)
 
     async def remove(self, id: Id, member: WireValue, /) -> bool:
         """Only remove a known insertion, not a merely probable match."""
-        return bool(await self._run("CF.DEL", self.key(id), member))
+        key = self.key(id)
+        reply = await self._run("CF.DEL", key, member)
+        return bool(reply)
 
     async def info(self, id: Id, /) -> dict[str, int | float]:
-        return info(await self._run("CF.INFO", self.key(id)))
+        key = self.key(id)
+        reply = await self._run("CF.INFO", key)
+        return info(reply)

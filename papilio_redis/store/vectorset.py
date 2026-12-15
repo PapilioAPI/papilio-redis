@@ -43,10 +43,13 @@ class VectorSet(Bound):
             args.extend(("SETATTR", _attributes(attributes)))
         if links is not None:
             args.extend(("M", links))
-        return bool(await self._run("VADD", self.key(id), *args))
+        key = self.key(id)
+        reply = await self._run("VADD", key, *args)
+        return bool(reply)
 
     async def get(self, id: Id, member: WireValue, /) -> list[float] | None:
-        raw = await self._run("VEMB", self.key(id), member)
+        key = self.key(id)
+        raw = await self._run("VEMB", key, member)
         return (
             None
             if raw is None
@@ -56,28 +59,31 @@ class VectorSet(Bound):
     async def get_attributes(
         self, id: Id, member: WireValue, /
     ) -> dict[str, object] | None:
-        return attributes(await self._run("VGETATTR", self.key(id), member))
+        key = self.key(id)
+        reply = await self._run("VGETATTR", key, member)
+        return attributes(reply)
 
     async def write_attributes(
         self, id: Id, member: WireValue, value: Mapping[str, object] | None, /
     ) -> bool:
-        return bool(
-            await self._run(
-                "VSETATTR",
-                self.key(id),
-                member,
-                "" if value is None else _attributes(value),
-            )
+        key = self.key(id)
+        reply = await self._run(
+            "VSETATTR", key, member, "" if value is None else _attributes(value)
         )
+        return bool(reply)
 
     async def remove(self, id: Id, member: WireValue, /) -> bool:
-        return bool(await self._run("VREM", self.key(id), member))
+        key = self.key(id)
+        reply = await self._run("VREM", key, member)
+        return bool(reply)
 
     async def count(self, id: Id, /) -> int:
-        return await self._int("VCARD", self.key(id))
+        key = self.key(id)
+        return await self._int("VCARD", key)
 
     async def dimension(self, id: Id, /) -> int:
-        return await self._int("VDIM", self.key(id))
+        key = self.key(id)
+        return await self._int("VDIM", key)
 
     async def similar(
         self,
@@ -113,7 +119,8 @@ class VectorSet(Bound):
             args.append("TRUTH")
         if no_thread:
             args.append("NOTHREAD")
-        raw = await self._run("VSIM", self.key(id), *args)
+        key = self.key(id)
+        raw = await self._run("VSIM", key, *args)
         return matches(raw, with_attributes=with_attributes) if raw else []
 
 
@@ -124,6 +131,5 @@ def _vector(value: Sequence[float] | bytes) -> list[EncodableT]:
 
 
 def _attributes(value: Mapping[str, object]) -> str:
-    return dumps(
-        dict(value), ensure_ascii=False, allow_nan=False, separators=(",", ":")
-    )
+    mapping = dict(value)
+    return dumps(mapping, ensure_ascii=False, allow_nan=False, separators=(",", ":"))

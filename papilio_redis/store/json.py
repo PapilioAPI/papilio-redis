@@ -44,7 +44,8 @@ class Json(Bound, Generic[M]):
         if not is_dataclass(model):
             raise TypeError("Use @store.model or @dataclass on a store.Model subclass.")
         self._adapter: TypeAdapter[M] = json_adapter(model)
-        self._json = cast(_JsonCommands, db.modules.json())
+        commands = db.modules.json()
+        self._json = cast(_JsonCommands, commands)
 
     async def get(self, id: Id, /) -> M | None:
         value = await self.get_path(id, ".")
@@ -59,16 +60,13 @@ class Json(Bound, Generic[M]):
         nx: bool = False,
         xx: bool = False,
     ) -> bool:
-        return await self.write_path(
-            id,
-            "$",
-            self._adapter.dump_python(value, mode="json", round_trip=True),
-            nx=nx,
-            xx=xx,
-        )
+        payload = self._adapter.dump_python(value, mode="json", round_trip=True)
+        return await self.write_path(id, "$", payload, nx=nx, xx=xx)
 
     async def get_path(self, id: Id, path: str, /) -> object:
-        return await receive(self._json.get(self.key(id), path))
+        key = self.key(id)
+        command = self._json.get(key, path)
+        return await receive(command)
 
     async def write_path(
         self,
@@ -80,12 +78,14 @@ class Json(Bound, Generic[M]):
         nx: bool = False,
         xx: bool = False,
     ) -> bool:
-        return bool(
-            await receive(self._json.set(self.key(id), path, value, nx=nx, xx=xx))
-        )
+        key = self.key(id)
+        command = self._json.set(key, path, value, nx=nx, xx=xx)
+        reply = await receive(command)
+        return bool(reply)
 
     async def delete_path(self, id: Id, path: str, /) -> int:
-        return await self._int("JSON.DEL", self.key(id), path)
+        key = self.key(id)
+        return await self._int("JSON.DEL", key, path)
 
     async def get_many(self, ids: Sequence[Id], /) -> list[M | None]:
         result = await self.get_many_path(ids, ".")
@@ -95,14 +95,10 @@ class Json(Bound, Generic[M]):
         ]
 
     async def get_many_path(self, ids: Sequence[Id], path: str, /) -> list[object]:
-        return (
-            cast(
-                list[object],
-                await self._run("JSON.MGET", *(self.key(id) for id in ids), path),
-            )
-            if ids
-            else []
-        )
+        if not ids:
+            return []
+        reply = await self._run("JSON.MGET", *(self.key(id) for id in ids), path)
+        return cast(list[object], reply)
 
     async def write_many(self, values: Mapping[KeyId, M], /) -> bool:
         args = (
@@ -114,20 +110,23 @@ class Json(Bound, Generic[M]):
                 self._adapter.dump_json(value, round_trip=True),
             )
         )
-        return not values or bool(await self._run("JSON.MSET", *args))
+        if not values:
+            return True
+        reply = await self._run("JSON.MSET", *args)
+        return bool(reply)
 
     async def array_append(
         self, id: Id, path: str, /, *values: object
     ) -> int | list[int | None] | None:
-        return cast(
-            int | list[int | None] | None,
-            await self._run(
-                "JSON.ARRAPPEND", self.key(id), path, *(_encode(v) for v in values)
-            ),
+        key = self.key(id)
+        reply = await self._run(
+            "JSON.ARRAPPEND", key, path, *(_encode(v) for v in values)
         )
+        return cast(int | list[int | None] | None, reply)
 
     async def array_pop(self, id: Id, path: str, index: int = -1, /) -> object:
-        raw = await self._run("JSON.ARRPOP", self.key(id), path, index)
+        key = self.key(id)
+        raw = await self._run("JSON.ARRPOP", key, path, index)
         if raw is None or not path.startswith("$"):
             return raw
         # The SDK decodes a scalar reply. JSONPath arrays contain JSON fragments.
@@ -137,42 +136,40 @@ class Json(Bound, Generic[M]):
         ]
 
     async def array_length(self, id: Id, path: str, /) -> int | list[int | None] | None:
-        return cast(
-            int | list[int | None] | None,
-            await self._run("JSON.ARRLEN", self.key(id), path),
-        )
+        key = self.key(id)
+        reply = await self._run("JSON.ARRLEN", key, path)
+        return cast(int | list[int | None] | None, reply)
 
     async def object_keys(
         self, id: Id, path: str, /
     ) -> list[WireValue] | list[list[WireValue] | None] | None:
-        return cast(
-            list[WireValue] | list[list[WireValue] | None] | None,
-            await self._run("JSON.OBJKEYS", self.key(id), path),
-        )
+        key = self.key(id)
+        reply = await self._run("JSON.OBJKEYS", key, path)
+        return cast(list[WireValue] | list[list[WireValue] | None] | None, reply)
 
     async def object_length(
         self, id: Id, path: str, /
     ) -> int | list[int | None] | None:
-        return cast(
-            int | list[int | None] | None,
-            await self._run("JSON.OBJLEN", self.key(id), path),
-        )
+        key = self.key(id)
+        reply = await self._run("JSON.OBJLEN", key, path)
+        return cast(int | list[int | None] | None, reply)
 
     async def incr(
         self, id: Id, path: str, amount: float = 1, /
     ) -> list[float | None] | None:
-        result = await self._run("JSON.NUMINCRBY", self.key(id), path, amount)
+        key = self.key(id)
+        result = await self._run("JSON.NUMINCRBY", key, path, amount)
         if isinstance(result, (str, bytes)):
-            result = cast(object, loads(result))
+            data = loads(result)
+            result = cast(object, data)
         if result is None or isinstance(result, list):
             return cast(list[float | None] | None, result)
         return [cast(float, result)]
 
     async def toggle(self, id: Id, path: str, /) -> int | list[int | None] | None:
-        return cast(
-            int | list[int | None] | None,
-            await self._run("JSON.TOGGLE", self.key(id), path),
-        )
+        key = self.key(id)
+        reply = await self._run("JSON.TOGGLE", key, path)
+        return cast(int | list[int | None] | None, reply)
 
 
 def _encode(value: object, /) -> str:
