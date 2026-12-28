@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+Use Redis and Valkey clients, typed stores and atomic server-side algorithms.
+
+## Earlier releases
+
+
 ## 0.1.0
 
 - Add typed async clients for Redis and Valkey, including native Cluster

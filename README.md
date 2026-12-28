@@ -1,62 +1,43 @@
 <div align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.webp">
-    <img src="assets/logo-light.webp" width="540" alt="Papilio Redis">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
+    <img src="assets/banner-light.svg" width="540" alt="Papilio Redis">
   </picture>
   <h1>Papilio Redis</h1>
-  <p>Typed async Redis and Valkey primitives for modular Python applications.</p>
-  <p>Built on the shared command set of <a href="https://redis.io/">Redis</a> and <a href="https://valkey.io/">Valkey</a>.</p>
-  <p>
-    <a href="CHANGELOG.md"><img alt="Repository version 0.1.0" src="https://img.shields.io/badge/version-0.1.0-DA3442"></a>
-    <a href="https://pypi.org/project/papilio-redis/"><img alt="Published version on PyPI" src="https://img.shields.io/pypi/v/papilio-redis?color=DA3442"></a>
-    <a href="https://t.me/papilio_framework"><img alt="Papilio Telegram channel" src="https://img.shields.io/badge/Telegram-Papilio-26A5E4?logo=telegram&amp;logoColor=white"></a>
-    <a href="https://pypi.org/project/papilio-redis/"><img alt="Python 3.11–3.14" src="https://img.shields.io/badge/Python-3.11%E2%80%933.14-3776AB?logo=python&amp;logoColor=white"></a>
-    <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-7C3AED"></a>
-  </p>
-  <p>
-    <a href="docs/README.md">Documentation</a> ·
-    <a href="https://github.com/amupouya/papilio-redis/releases">Releases</a> ·
-    <a href="CHANGELOG.md">Changelog</a> ·
-    <a href="CONTRIBUTING.md">Contributing</a> ·
-    <a href="https://github.com/amupouya/papilio-redis/actions/workflows/ci.yml">CI</a> ·
-    <a href="README.fa.md">فارسی</a>
-  </p>
 </div>
 
-Papilio Redis provides a typed async client for Redis and Valkey. Use
-native pools and cluster routing, raw commands, Lua scripts, and optional
-Dishka integration. [Client guide](docs/client.md)
+[فارسی](README.fa.md) · [Guides](docs/README.md) · [Architecture](ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT](LICENSE)
 
-Use [typed stores](docs/store.md) for native data structures, with slotted
-models for flat records, stream payloads, and JSON documents.
+Use Redis and Valkey clients, typed stores and atomic server-side algorithms.
 
-```bash
-pip install papilio-redis
+Keep a client open for the lifetime of the workload. Select byte or text responses at connection time and close the pool on shutdown.
+
+## Install from source
+
+Development build • Python >=3.11. Run in a virtual environment from the repository root.
+
+```sh
+python -m pip install .
 ```
+
+## Example
 
 ```python
 from papilio_redis import Client
 
-
-async def read_name(url: str) -> str | None:
+async def read_title(url: str, key: str):
     async with Client.from_url(url, decode_responses=True) as db:
-        await db.set("catalog:name", "Keyboard", px=30_000)
-        return await db.get("catalog:name")
+        return await db.get(key)
 ```
 
-## Run the compatibility check
+## Optional features
 
-Install the contributor test dependencies, then run the test against a
-disposable Redis or Valkey instance.
+`dishka`, `models`
 
-```bash
-python -m pip install --group live '.[dishka,models]'
-PAPILIO_TEST_REDIS_URL=redis://127.0.0.1:6379/0 python -m pytest
+Example installation
+
+```sh
+python -m pip install ".[dishka]"
 ```
 
-The test checks binary values, conditional writes with expiry, and atomic
-scripting using the server clock. See the [contributor guide](CONTRIBUTING.md).
-
-## License
-
-[MIT](LICENSE)
+[Usage and configuration](docs/README.md) · [GitHub Issues](https://github.com/PapilioAPI/papilio-redis/issues)
