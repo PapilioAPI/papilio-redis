@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "papilio-redis"
-version = "0.1.0"
+version = "0.1.0.dev0"
 description = "Typed async building blocks for Redis and Valkey"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -20,9 +20,9 @@ classifiers = [
 ]
 
 [project.urls]
-Source = "https://github.com/amupouya/papilio-redis"
-Documentation = "https://github.com/amupouya/papilio-redis/tree/main/docs"
-Issues = "https://github.com/amupouya/papilio-redis/issues"
+Source = "https://github.com/PapilioAPI/papilio-redis"
+Documentation = "https://github.com/PapilioAPI/papilio-redis/tree/main/docs"
+Issues = "https://github.com/PapilioAPI/papilio-redis/issues"
 
 [project.optional-dependencies]
 dishka = ["dishka>=1.10,<2"]
@@ -45,20 +45,7 @@ dev = [
 packages = ["papilio_redis"]
 
 [tool.hatch.build.targets.sdist]
-only-include = [
-    ".github/workflows/ci.yml",
-    "CHANGELOG.md",
-    "CONTRIBUTING.md",
-    "LICENSE",
-    "README.fa.md",
-    "README.md",
-    "assets",
-    "docs",
-    "papilio_redis",
-    "pyproject.toml",
-    "scripts",
-    "tests",
-]
+only-include = ["papilio_redis", "tests", "docs", "assets", "benchmarks", "scripts", "typings", "CHANGELOG.md", "LICENSE", "README.md", "README.fa.md", "SECURITY.md", "CONTRIBUTING.md", "ARCHITECTURE.md", "pyproject.toml"]
 
 [tool.pyright]
 include = ["papilio_redis", "tests"]

@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 
 from dishka import Provider, Scope
 
@@ -26,7 +26,7 @@ class ClientProvider(Provider):
         else:
             provided = Client[str] if client.decode_responses else Client[bytes]
 
-        async def open_client() -> AsyncIterator[BoundClient]:
+        async def open_client() -> AsyncGenerator[BoundClient, None]:
             async with client:
                 if check and not await client.ping():
                     raise RuntimeError("The Redis client failed its readiness check.")

@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncGenerator, Mapping
 from typing import TypeVar, cast
 
 from redis.typing import EncodableT, FieldT
@@ -93,7 +93,7 @@ class Hash(HashFieldExpiry[T]):
 
     async def items(
         self, id: Id, /, *, match: WireValue | None = None, count: int | None = None
-    ) -> AsyncIterator[tuple[WireValue, WireValue]]:
+    ) -> AsyncGenerator[tuple[WireValue, WireValue], None]:
         cursor = 0
         while True:
             cursor, fields = await self.scan(id, cursor, match=match, count=count)
