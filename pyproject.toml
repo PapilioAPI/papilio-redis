@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "papilio-redis"
-version = "0.1.0"
+version = "0.0.1"
 description = "Typed async building blocks for Redis and Valkey"
 readme = "README.md"
 requires-python = ">=3.11"
