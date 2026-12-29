@@ -1,7 +1,7 @@
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
-    <img src="assets/banner-light.svg" width="540" alt="Papilio Redis">
+    <img src="assets/banner-light.svg" width="1120" alt="Papilio Redis">
   </picture>
   <h1>Papilio Redis</h1>
 </div>
@@ -12,9 +12,9 @@
 
 کلاینت را در طول پردازش باز نگه دارید. خروجی متنی یا بایتی را هنگام اتصال انتخاب کنید و در پایان استخر اتصال را ببندید.
 
-## نصب از سورس
+## نصب از کد محلی
 
-نسخهٔ توسعه • پایتون >=3.11. در محیط مجازی و از ریشهٔ مخزن اجرا کنید.
+پایتون >=3.11 · دستور را از ریشهٔ مخزن در یک محیط مجازی اجرا کنید.
 
 ```sh
 python -m pip install .
@@ -39,5 +39,9 @@ async def read_title(url: str, key: str):
 ```sh
 python -m pip install ".[dishka]"
 ```
+
+## بسته‌های مرتبط
+
+[`papilio-cache`](https://github.com/PapilioAPI/papilio-cache) · [`papilio-taskiq`](https://github.com/PapilioAPI/papilio-taskiq) · [همهٔ بسته‌های Papilio](https://github.com/PapilioAPI/papilio/blob/main/README.fa.md#ابزارهای-اکوسیستم)
 
 [راهنمای استفاده و تنظیمات](docs/README.md) · [GitHub Issues](https://github.com/PapilioAPI/papilio-redis/issues)
