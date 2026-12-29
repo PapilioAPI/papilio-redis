@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
 
 Use Redis and Valkey clients, typed stores and atomic server-side algorithms.
 
